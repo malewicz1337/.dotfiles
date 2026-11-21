@@ -1,0 +1,16 @@
+title = Green CRT
+font-family = MonaspiceNe Nerd Font Mono
+font-style = Medium
+font-size = 20
+background = #000000
+foreground = #83ff99
+cursor-color = #afffb9
+cursor-text = #000000
+cursor-style = block
+cursor-style-blink = false
+shell-integration-features = no-cursor
+selection-background = #71cf82
+selection-foreground = #000000
+minimum-contrast = 4.5
+custom-shader = green-crt.glsl
+custom-shader-animation = false
