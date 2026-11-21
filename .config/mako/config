@@ -12,3 +12,17 @@ include=~/.local/state/waypaper/appearance/mako.conf
 [urgency=critical]
 border-size=2
 default-timeout=0
+
+[app-name=hardware-meter]
+anchor=bottom-center
+layer=overlay
+width=210
+margin=0
+outer-margin=0,0,40
+padding=9,14
+border-radius=14
+icons=0
+format=%s
+text-alignment=center
+default-timeout=1200
+history=0

@@ -1,0 +1,47 @@
+#!/usr/bin/python3
+import fcntl
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+
+SINK = "@DEFAULT_AUDIO_SINK@"
+STEPS = {"up": "5%+", "down": "5%-"}
+
+
+def volume(action):
+    if action == "mute":
+        subprocess.run(["wpctl", "set-mute", SINK, "toggle"], check=True)
+    else:
+        subprocess.run(["wpctl", "set-volume", SINK, STEPS[action]], check=True)
+    reading = subprocess.check_output(["wpctl", "get-volume", SINK], text=True).split()
+    if "[MUTED]" in reading:
+        return "Volume · Muted", 0
+    percent = round(float(reading[1]) * 100)
+    return f"Volume  {percent}%", min(percent, 100)
+
+
+def brightness(action):
+    reading = subprocess.check_output(
+        ["brightnessctl", "--class=backlight", "--machine-readable", "set", STEPS[action]], text=True
+    )
+    percent = int(reading.split(",")[3].removesuffix("%"))
+    return f"Brightness  {percent}%", percent
+
+
+if __name__ == "__main__":
+    match sys.argv[1:]:
+        case ["volume", ("up" | "down" | "mute") as action]:
+            adjust = volume
+        case ["brightness", ("up" | "down") as action]:
+            adjust = brightness
+        case _:
+            sys.exit("usage: hardware-meter volume up|down|mute | brightness up|down")
+    # Key repeats can overlap. Publish each readback before the next key changes the device.
+    with (Path(os.environ["XDG_RUNTIME_DIR"]) / "hardware-meter.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        label, level = adjust(action)
+        subprocess.run(["notify-send", "--app-name=hardware-meter", "--transient",
+                        "--hint=string:x-canonical-private-synchronous:hardware-meter",
+                        f"--hint=int:value:{level}", label], check=True)

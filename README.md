@@ -154,7 +154,7 @@ The pre-change Ghostty, Hyprland, Waybar, Fuzzel, Fish, Thunar action, and READM
 The desktop configuration uses installed applications, not the Omarchy installer or its shell:
 
 ```bash
-sudo pacman -S --needed waybar playerctl python-gobject fuzzel mako libnotify awww blueman cliphist hypridle hyprlock hyprsunset hyprpicker
+sudo pacman -S --needed waybar playerctl python-gobject fuzzel mako libnotify brightnessctl wireplumber awww blueman cliphist hypridle hyprlock hyprsunset hyprpicker
 mkdir -p "$HOME/.local/share/applications"
 "$DOTFILES/.config/waypaper/sync-appearance" --init
 ln -s "$DOTFILES/.config/waypaper/desktop-theme.desktop" "$HOME/.local/share/applications/"
@@ -174,6 +174,8 @@ On this machine, `~/.config/hypr/hyprland.lua` uses `gaps_in = 1`, `gaps_out = 0
 Mouse and touchpad `scroll_factor` are each `0.25`, down from `1.0`; terminal-specific scroll multipliers remain unchanged to avoid compounding the reduction. Hyprland sets `HYPRCURSOR_SIZE` and `XCURSOR_SIZE` to `16`, down from `24`, without changing the default cursor theme. GTK's corresponding setting is `gsettings set org.gnome.desktop.interface cursor-size 16`. Apply the compositor pointer immediately with `hyprctl setcursor default 16`; already-running applications may need reopening to inherit cursor environment changes.
 
 The pre-adjustment Kitty, Fish, Hyprland, and README files are saved in `~/.local/state/desktop-backups/20261028-input/`. To undo only the cursor/scroll adjustment, restore those files to their original paths, set GTK cursor size back to `24`, reload Hyprland, run `hyprctl setcursor default 24`, and reload Kitty. Update the activation environment to match with `env HYPRCURSOR_SIZE=24 XCURSOR_SIZE=24 dbus-update-activation-environment --systemd HYPRCURSOR_SIZE XCURSOR_SIZE`, then reopen affected applications.
+
+Bind the volume and display-brightness keys in `~/.config/hypr/hyprland.lua` to `~/.config/mako/hardware-meter volume up|down|mute` and `~/.config/mako/hardware-meter brightness up|down`. Keep repeat enabled for up/down only. Both controls update one themed bottom-center meter in 5% steps; mute shows an empty meter. It clears after 1.2 seconds and is not saved to notification history.
 
 ### Desktop tools and window controls
 
