@@ -1,4 +1,11 @@
-local shaders = { Moonlight = "moonlight.frag", Ink = "ink.frag", Matte = "matte.frag" }
+local shaders = {
+    Moonlight = "moonlight.frag",
+    Ink = "ink.frag",
+    Matte = "matte.frag",
+    Cinema = "cinema.frag",
+    Phosphor = "phosphor.frag",
+    Rose = "rose.frag",
+}
 local function apply(name)
     local shader = shaders[name]
     if not shader and name ~= "Normal" and name ~= "Focus" then return end
