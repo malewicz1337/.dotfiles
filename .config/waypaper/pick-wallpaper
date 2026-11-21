@@ -17,7 +17,7 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, GtkLayerShell
 
 FOLDER = Path.home() / "Pictures/Wallpapers"
 EXTENSIONS = {".avif", ".bmp", ".gif", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp"}
-SIZE = (360, 504)
+SIZE = (384, 768)
 
 
 def thumbnail(path):
@@ -62,8 +62,6 @@ class Carousel(Gtk.Window):
         style.load_from_data(b"window { background-color: rgba(23, 28, 37, 0.84); }")
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.deck = Gtk.DrawingArea()
-        self.deck.set_valign(Gtk.Align.CENTER)
-        self.deck.set_size_request(-1, 290)
         self.deck.connect("draw", self.draw_cards)
         self.deck.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
         self.add(self.deck)
@@ -98,22 +96,25 @@ class Carousel(Gtk.Window):
 
     def draw_cards(self, deck, cr):
         width, height = deck.get_allocated_width(), deck.get_allocated_height()
-        card_width = min(180, (height - 12) / 1.4, width / 5.8)
+        card_height = min(height * 0.42, width * 0.32, SIZE[1] / deck.get_scale_factor())
+        card_width = card_height * SIZE[0] / SIZE[1]
         count = len(self.paths)
         self.hits.clear()
         if not count or card_width <= 0:
             return
         nearest = round(self.position)
         # Show each image once, including when the folder is smaller than the strip.
-        for offset in range(-min(3, (count - 1) // 2), min(3, count // 2) + 1):
+        for offset in range(-min(6, (count - 1) // 2), min(6, count // 2) + 1):
             slot = nearest + offset
             distance = slot - self.position
             depth = abs(distance)
-            scale = 0.80 ** depth
-            w, h = card_width * scale, card_width * 1.4 * scale
-            displacement = card_width * (1 - scale) / -math.log(0.80) + 12 * depth
+            scale = 0.90 ** depth
+            w, h = card_width * scale, card_height * scale
+            displacement = card_width * (1 - scale) / -math.log(0.90) + 6 * depth
             x = (width - w) / 2 + math.copysign(displacement, distance)
             y = (height - h) / 2
+            if x + w < 0 or x > width:
+                continue
             index = slot % count
             self.hits.append((x, y, w, h, slot))
             cr.save()
@@ -130,7 +131,7 @@ class Carousel(Gtk.Window):
                     cr.translate(x, y)
                     cr.scale(w / SIZE[0], h / SIZE[1])
                     Gdk.cairo_set_source_pixbuf(cr, image, 0, 0)
-                    cr.paint_with_alpha(max(0.25, 1 - 0.21 * depth))
+                    cr.paint_with_alpha(max(0.55, 1 - 0.08 * depth))
             cr.restore()
             cr.rectangle(x - 1, y - 1, w + 2, h + 2)
             cr.set_line_width(2 if slot == self.target else 1)
