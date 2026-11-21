@@ -18,6 +18,7 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, GtkLayerShell
 FOLDER = Path.home() / "Pictures/Wallpapers"
 EXTENSIONS = {".avif", ".bmp", ".gif", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp"}
 SIZE = (384, 768)
+HEIGHT_FRACTION = 0.42
 
 
 def thumbnail(path):
@@ -49,6 +50,8 @@ class Carousel(Gtk.Window):
         active = Path(saved[0]).expanduser().resolve() if saved else None
         self.target = next((i for i, path in enumerate(self.paths) if path.resolve() == active), 0)
         self.position = float(self.target)
+        self.goal = self.position
+        self.velocity = 0.0
 
         GtkLayerShell.init_for_window(self)
         GtkLayerShell.set_namespace(self, "wallpaper-carousel")
@@ -60,7 +63,8 @@ class Carousel(Gtk.Window):
         style = Gtk.CssProvider()
         background = f'url("{active.as_uri()}")' if active and active.is_file() else "none"
         style.load_from_data(f"""window {{
-            background: #171c25 {background} center / cover no-repeat;
+            background: linear-gradient(rgba(0,0,0,0.22), rgba(0,0,0,0.22)),
+                        #171c25 {background} center / cover no-repeat;
         }}""".encode())
         self.get_style_context().add_provider(style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.deck = Gtk.DrawingArea()
@@ -68,7 +72,7 @@ class Carousel(Gtk.Window):
         self.deck.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
         self.add(self.deck)
         self.connect("key-press-event", self.key_pressed)
-        self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.SCROLL_MASK)
+        self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.SCROLL_MASK | Gdk.EventMask.SMOOTH_SCROLL_MASK)
         self.connect("button-press-event", self.clicked)
         self.connect("scroll-event", self.scrolled)
         self.connect("destroy", lambda *_: Gtk.main_quit())
@@ -87,18 +91,23 @@ class Carousel(Gtk.Window):
     def loaded(self, index, result):
         self.pending.remove(index)
         try:
-            self.cache[index] = result.result()
+            self.cache[index] = Gdk.cairo_surface_create_from_pixbuf(result.result(), 1, None)
         except (OSError, ValueError, Image.DecompressionBombError, GLib.Error) as error:
             print(f"{self.paths[index]}: {error}", file=sys.stderr)
             self.cache[index] = None
         if len(self.cache) > 32:
             self.cache.popitem(last=False)
-        self.deck.queue_draw()
+        self.redraw_cards()
         return GLib.SOURCE_REMOVE
+
+    def redraw_cards(self):
+        height = self.deck.get_allocated_height()
+        top = max(0, int(height * (1 - HEIGHT_FRACTION) / 2) - 2)
+        self.deck.queue_draw_area(0, top, self.deck.get_allocated_width(), height - 2 * top)
 
     def draw_cards(self, deck, cr):
         width, height = deck.get_allocated_width(), deck.get_allocated_height()
-        card_height = min(height * 0.42, width * 0.32, SIZE[1] / deck.get_scale_factor())
+        card_height = min(height * HEIGHT_FRACTION, width * 0.32, SIZE[1] / deck.get_scale_factor())
         card_width = card_height * SIZE[0] / SIZE[1]
         count = len(self.paths)
         self.hits.clear()
@@ -132,7 +141,7 @@ class Carousel(Gtk.Window):
                 if image is not None:
                     cr.translate(x, y)
                     cr.scale(w / SIZE[0], h / SIZE[1])
-                    Gdk.cairo_set_source_pixbuf(cr, image, 0, 0)
+                    cr.set_source_surface(image, 0, 0)
                     cr.paint_with_alpha(max(0.55, 1 - 0.08 * depth))
             cr.restore()
             cr.rectangle(x - 1, y - 1, w + 2, h + 2)
@@ -140,26 +149,43 @@ class Carousel(Gtk.Window):
             cr.set_source_rgba(0.53, 0.75, 0.82, 1 if slot == self.target else 0.32)
             cr.stroke()
 
-    def select(self, slot):
-        if len(self.paths) < 2 or slot == self.target:
+    def select(self, goal):
+        if len(self.paths) < 2:
             return
-        self.target = slot
-        self.start = self.position
-        self.started = GLib.get_monotonic_time()
-        self.update_accessible_name()
+        self.goal = goal
+        slot = round(goal)
+        if self.target != slot:
+            self.target = slot
+            self.update_accessible_name()
+        now = GLib.get_monotonic_time()
+        self.snap_at = now + 100_000
         if not self.get_settings().get_property("gtk-enable-animations"):
             self.position = slot
-            self.deck.queue_draw()
+            self.redraw_cards()
         elif self.tick is None:
+            self.last_frame = now
             self.tick = self.deck.add_tick_callback(self.animate)
 
     def animate(self, deck, clock):
-        t = min(1, max(0, (clock.get_frame_time() - self.started) / 180_000))
-        self.position = self.target + (self.start - self.target) * (1 - t) ** 3
-        deck.queue_draw()
-        if t == 1:
+        now = clock.get_frame_time()
+        dt = max(0, now - self.last_frame) / 1_000_000
+        self.last_frame = now
+        if now >= self.snap_at:
+            self.goal = self.target
+        # Critically damped motion retains velocity across successive scroll events.
+        rate = 24.0
+        offset = self.position - self.goal
+        step = (self.velocity + rate * offset) * dt
+        decay = math.exp(-rate * dt)
+        self.position = self.goal + (offset + step) * decay
+        self.velocity = (self.velocity - rate * step) * decay
+        done = self.goal == self.target and abs(self.position - self.goal) < 0.001 and abs(self.velocity) < 0.02
+        if done:
+            self.position = self.goal
+            self.velocity = 0.0
             self.tick = None
-        return t < 1
+        self.redraw_cards()
+        return not done
 
     def apply(self):
         if self.paths:
@@ -198,7 +224,13 @@ class Carousel(Gtk.Window):
         return True
 
     def scrolled(self, window, event):
-        if event.direction in (Gdk.ScrollDirection.LEFT, Gdk.ScrollDirection.UP):
+        if event.direction == Gdk.ScrollDirection.SMOOTH:
+            if event.is_scroll_stop_event():
+                self.select(self.target)
+            else:
+                _, dx, dy = event.get_scroll_deltas()
+                self.select(self.goal + (dx if abs(dx) > abs(dy) else dy))
+        elif event.direction in (Gdk.ScrollDirection.LEFT, Gdk.ScrollDirection.UP):
             self.select(self.target - 1)
         elif event.direction in (Gdk.ScrollDirection.RIGHT, Gdk.ScrollDirection.DOWN):
             self.select(self.target + 1)
