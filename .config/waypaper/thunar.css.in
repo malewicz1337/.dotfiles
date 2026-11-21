@@ -18,13 +18,21 @@ window.thunar toolbar button:not(:disabled) {
   color: $text;
 }
 
-window.thunar .standard-view treeview.view {
+window.thunar .standard-view {
+  -ThunarAbstractIconView-row-spacing: 14;
+  -ThunarAbstractIconView-column-spacing: 12;
+}
+
+window.thunar .standard-view .view {
   background: $base;
   color: $text;
+}
+
+window.thunar .standard-view treeview.view {
   -GtkTreeView-vertical-separator: 2;
 }
 
-window.thunar .split-view-inactive-pane .standard-view treeview.view:not(:selected) {
+window.thunar .split-view-inactive-pane .standard-view .view:not(:selected) {
   background-color: mix($base, $surface, 0.5);
 }
 
@@ -46,13 +54,13 @@ window.thunar .sidebar treeview.cell:hover:not(:selected) {
   background: mix($surface, $text, 0.08);
 }
 
-window.thunar .standard-view treeview.view:selected,
+window.thunar .standard-view .view:selected,
 window.thunar .sidebar treeview.view:selected {
   background: mix($base, $accent, 0.36);
   color: $text;
 }
 
-window.thunar .standard-view treeview.view:selected:backdrop,
+window.thunar .standard-view .view:selected:backdrop,
 window.thunar .sidebar treeview.view:selected:backdrop {
   background: mix($base, $accent, 0.23);
 }
