@@ -1,6 +1,13 @@
-# The following lines were added by Docker Desktop to add commands to your PATH.
-export PATH="$PATH:/Users/malewicz/.docker/bin"
-# End of Docker Desktop section.
+case ":$PATH:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) PATH="$HOME/.local/bin:$PATH" ;;
+esac
+if [ -d "$HOME/.docker/bin" ]; then
+    PATH="$PATH:$HOME/.docker/bin"
+fi
+export PATH
 
-. "$HOME/.cargo/env"
+if [ -r "$HOME/.cargo/env" ]; then
+    . "$HOME/.cargo/env"
+fi
 

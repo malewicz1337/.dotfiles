@@ -5,8 +5,16 @@ return {
 		require("conform").setup({
 			formatters = {
 				csharpier = {
-					command = "/Users/malewicz/.dotnet/tools/csharpier",
-					args = { "format", "--write-stdout" },
+					command = function()
+						if vim.fn.executable("csharpier") == 1 then
+							return "csharpier"
+						end
+						return vim.fn.expand("~/.dotnet/tools/csharpier")
+					end,
+					args = { "format", "--stdin-path", "$FILENAME" },
+				},
+				golines = {
+					prepend_args = { "-m", "80" },
 				},
 			},
 			formatters_by_ft = {
@@ -33,13 +41,9 @@ return {
 				sh = { "shfmt" },
 			},
 			format_on_save = {
-				lsp_fallback = true,
-				async = false,
+				lsp_format = "fallback",
 				timeout_ms = 3000,
 			},
 		})
-		require("conform.formatters").golines = {
-			prepend_args = { "-m", "80", "-w" },
-		}
 	end,
 }

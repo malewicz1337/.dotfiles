@@ -5,8 +5,7 @@ return {
 		dependencies = {
 			{ "echasnovski/mini.icons", opts = {} },
 			{
-				-- "malewicz1337/oil-git.nvim",
-				dir = "/Users/malewicz/Desktop/oil-git.nvim",
+				dir = vim.fn.expand("~/Desktop/oil-git.nvim"),
 				dependencies = { "stevearc/oil.nvim" },
 				opts = {
 					show_file_highlights = true,

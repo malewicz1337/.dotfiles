@@ -20,8 +20,8 @@ return {
 					},
 				},
 			},
-			"williamboman/mason.nvim",
-			"williamboman/mason-lspconfig.nvim",
+			"mason-org/mason.nvim",
+			"mason-org/mason-lspconfig.nvim",
 			"whoissethdaniel/mason-tool-installer.nvim",
 			"hrsh7th/cmp-nvim-lsp",
 			"hrsh7th/cmp-buffer",
@@ -41,38 +41,70 @@ return {
 			require("mason").setup()
 			require("mason-tool-installer").setup({
 				ensure_installed = {
-					"codelldb",
-					"clang-format",
-					"ormolu",
-
 					"prettier",
 					"biome",
 					"eslint_d",
 					"stylelint",
-
 					"stylua",
-
-					"golines",
-					"goimports",
-					"golangci_lint_ls",
-
 					"shfmt",
 				},
 			})
 
-			require("mason-lspconfig").setup({
-				ensure_installed = {
-					"clangd",
-					"elixirls",
-					"hls",
-					"zls",
-					"csharp_ls",
-					"lua_ls",
-					"rust_analyzer",
-					"gopls",
-					"templ",
-					"bashls",
+			-- Mason v2 enables installed servers; configure them through Neovim's LSP API.
+			vim.lsp.config("*", { capabilities = capabilities })
+			vim.lsp.config("tailwindcss", {
+				filetypes = {
+					"html", "css", "scss", "javascript", "javascriptreact",
+					"typescript", "typescriptreact", "svelte", "templ",
+				},
+				init_options = { userLanguages = { templ = "html" } },
+			})
+			vim.lsp.config("lua_ls", {
+				settings = {
+					Lua = {
+						completion = { callSnippet = "Replace" },
+						format = {
+							enable = true,
+							defaultConfig = {
+								indent_style = "space",
+								indent_size = "2",
+							},
+						},
+					},
+				},
+			})
 
+			-- Optional language settings remain available for explicit :LspInstall use.
+			vim.lsp.config("gopls", {
+				settings = {
+					gopls = {
+						gofumpt = true,
+						analyses = { unusedparams = true },
+						staticcheck = true,
+						usePlaceholders = true,
+						completeUnimported = true,
+					},
+				},
+			})
+			vim.lsp.config("hls", { filetypes = { "haskell", "lhaskell", "cabal" } })
+			vim.lsp.config("zls", {
+				root_markers = { ".git", "build.zig", "zls.json" },
+				settings = {
+					zls = {
+						enable_inlay_hints = true,
+						enable_snippets = true,
+						warn_style = true,
+					},
+				},
+			})
+			vim.g.zig_fmt_parse_errors = 0
+			vim.g.zig_fmt_autosave = 0
+
+			require("mason-lspconfig").setup({
+				-- Keep automatic installs limited to Lua, shell, and web development.
+				ensure_installed = {
+					"lua_ls",
+					"bashls",
 					"ts_ls",
 					"tailwindcss",
 					"svelte",
@@ -80,102 +112,7 @@ return {
 					"cssls",
 					"jsonls",
 				},
-				handlers = {
-					function(server_name)
-						require("lspconfig")[server_name].setup({
-							capabilities = capabilities,
-						})
-					end,
-
-					tailwindcss = function()
-						require("lspconfig").tailwindcss.setup({
-							capabilities = capabilities,
-							filetypes = { "html", "css", "scss", "javascript", "typescript", "react", "templ" },
-							init_options = { userLanguages = { templ = "html" } },
-						})
-					end,
-
-					-- golangci_lint_ls = {},
-					gopls = function()
-						require("lspconfig").gopls.setup({
-							capabilities = capabilities,
-							settings = {
-								gopls = {
-									gofumpt = true,
-									analyses = { unusedparams = true },
-									staticcheck = true,
-									useplaceholders = true,
-									completeunimported = true,
-								},
-							},
-						})
-					end,
-
-					elixirls = function()
-						require("lspconfig").elixirls.setup({
-							capabilities = capabilities,
-							cmd = { "elixir-ls" },
-						})
-					end,
-
-					hls = function()
-						require("lspconfig").hls.setup({
-							capabilities = capabilities,
-							filetypes = { "haskell", "lhaskell", "cabal" },
-						})
-					end,
-
-					svelte = function()
-						require("lspconfig").svelte.setup({
-							capabilities = capabilities,
-							on_attach = function(client, _)
-								vim.api.nvim_create_autocmd("bufwritepost", {
-									pattern = { "*.js", "*.ts" },
-									callback = function(ctx)
-										client.notify("$/ondidchangetsorjsfile", { uri = ctx.match })
-									end,
-								})
-							end,
-						})
-					end,
-
-					zls = function()
-						local lspconfig = require("lspconfig")
-						lspconfig.zls.setup({
-							root_dir = lspconfig.util.root_pattern(".git", "build.zig", "zls.json"),
-							settings = {
-								zls = {
-									enable_inlay_hints = true,
-									enable_snippets = true,
-									warn_style = true,
-								},
-							},
-						})
-						vim.g.zig_fmt_parse_errors = 0
-						vim.g.zig_fmt_autosave = 0
-					end,
-
-					lua_ls = function()
-						local lspconfig = require("lspconfig")
-						lspconfig.lua_ls.setup({
-							capabilities = capabilities,
-							settings = {
-								Lua = {
-									completion = {
-										callSnippet = "Replace",
-									},
-									format = {
-										enable = true,
-										defaultConfig = {
-											indent_style = "space",
-											indent_size = "2",
-										},
-									},
-								},
-							},
-						})
-					end,
-				},
+				automatic_enable = { exclude = { "rust_analyzer" } },
 			})
 
 			vim.api.nvim_create_autocmd("LspAttach", {
@@ -195,6 +132,11 @@ return {
 
 			local cmp_select = { behavior = cmp.SelectBehavior.Select }
 			cmp.setup({
+				snippet = {
+					expand = function(args)
+						vim.snippet.expand(args.body)
+					end,
+				},
 				mapping = cmp.mapping.preset.insert({
 					["<C-l>"] = cmp.mapping.select_prev_item(cmp_select),
 					["<C-k>"] = cmp.mapping.select_next_item(cmp_select),

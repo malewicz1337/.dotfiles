@@ -1,0 +1,14 @@
+font=MonaspiceNe Nerd Font Mono 10
+width=320
+height=180
+margin=4
+padding=8
+border-size=0
+border-radius=0
+max-visible=3
+default-timeout=5000
+include=~/.local/state/waypaper/appearance/mako.conf
+
+[urgency=critical]
+border-size=2
+default-timeout=0

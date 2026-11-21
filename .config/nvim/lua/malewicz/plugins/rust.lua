@@ -36,8 +36,18 @@ return {
 		tag = "stable",
 		config = function()
 			require("crates").setup()
-			require("cmp").setup.buffer({
-				sources = { { name = "crates" } },
+			vim.api.nvim_create_autocmd("BufEnter", {
+				pattern = "Cargo.toml",
+				callback = function()
+					local cmp = require("cmp")
+					cmp.setup.buffer({
+						sources = cmp.config.sources({
+							{ name = "crates" },
+							{ name = "nvim_lsp" },
+							{ name = "buffer" },
+						}),
+					})
+				end,
 			})
 		end,
 	},

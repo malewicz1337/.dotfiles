@@ -1,0 +1,85 @@
+{
+    "output": "eDP-1",
+    "layer": "overlay",
+    "exclusive": false,
+    "passthrough": false,
+    "reload_style_on_change": true,
+    "start_hidden": true,
+    "on-sigusr1": "show",
+    "on-sigusr2": "hide",
+    "modes": {
+        "invisible": {
+            "layer": "overlay",
+            "visible": true,
+            "passthrough": true
+        }
+    },
+    "position": "top",
+    "height": 36,
+    "margin": 0,
+    "spacing": 0,
+    "modules-left": ["hyprland/workspaces", "cpu", "memory"],
+    "modules-center": ["clock"],
+    "modules-right": ["network", "custom/media", "pulseaudio", "battery", "tray"],
+    "hyprland/workspaces": {
+        "format": "{name}",
+        "on-click": "activate",
+        "ignore-workspaces": ["^H$"],
+        "sort-by-number": true
+    },
+    "cpu": {
+        "format": "CPU {usage}%",
+        "interval": 5
+    },
+    "memory": {
+        "format": "RAM {percentage}%",
+        "interval": 5
+    },
+    "custom/media": {
+        "exec": "~/.config/waybar/media-status",
+        "return-type": "json",
+        "hide-empty-text": true,
+        "escape": true,
+        "max-length": 26,
+        "exec-on-event": false,
+        "on-click": "playerctl -p playerctld play-pause",
+        "on-click-middle": "playerctl -p playerctld previous",
+        "on-click-right": "playerctl -p playerctld next",
+        "on-click-backward": "playerctl -p playerctld previous",
+        "on-click-forward": "playerctl -p playerctld next"
+    },
+    "clock": {
+        "format": "{:%a %d %b  %I:%M %p}",
+        "on-click": "python3 -B ~/.config/waybar/calendar-popup.py",
+        "tooltip-format": "{:%A, %d %B %Y}"
+    },
+    "network": {
+        "interface": "wl*",
+        "format-wifi": " {signalStrength}%",
+        "format-linked": " …",
+        "format-disconnected": "󰖪 Offline",
+        "format-disabled": "󰖪 Off",
+        "tooltip-format-wifi": "{essid}\n{ipaddr}\nClick to connect",
+        "tooltip-format-disconnected": "Click to connect to Wi-Fi",
+        "tooltip-format-disabled": "Wi-Fi is disabled",
+        "on-click": "ghostty --title=Wi-Fi -e nmtui connect"
+    },
+    "pulseaudio": {
+        "format": " {volume}%",
+        "format-muted": "󰝟 Muted",
+        "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+        "scroll-step": 5
+    },
+    "battery": {
+        "states": { "warning": 25, "critical": 10 },
+        "format": "{icon} {capacity}%",
+        "format-icons": ["", "", "", "", ""],
+        "format-charging": "󰂄 {capacity}%",
+        "format-plugged": " {capacity}%",
+        "tooltip-format": "{timeTo}"
+    },
+    "tray": {
+        "icon-size": 14,
+        "spacing": 6
+    }
+}

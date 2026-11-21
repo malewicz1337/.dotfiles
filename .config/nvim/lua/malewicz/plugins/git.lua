@@ -64,9 +64,6 @@ return {
 		keys = {
 			{ "<leader>lg", "<cmd>LazyGit<cr>", desc = "Open lazy git" },
 		},
-		init = function()
-			vim.g.lazygit_config_file_path = vim.fn.expand("~/Library/Application Support/lazygit/config.yml")
-		end,
 	},
 	{
 		"tpope/vim-fugitive",

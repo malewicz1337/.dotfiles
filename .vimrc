@@ -17,7 +17,11 @@ let g:netrw_localcopydircmd = 'cp -r'
 let g:netrw_localmkdir = 'mkdir'
 let g:netrw_localmvdir = 'mv'
 
-set rtp+=/opt/homebrew/opt/fzf
+if isdirectory('/opt/homebrew/opt/fzf')
+  set rtp+=/opt/homebrew/opt/fzf
+elseif isdirectory('/usr/share/vim/vimfiles')
+  set rtp+=/usr/share/vim/vimfiles
+endif
 
 
 if exists("g:loaded_hjkl_remap") || &cp || v:version < 700
@@ -42,4 +46,3 @@ noremap <C-w><C-semicolon> <C-w>l
 
 noremap ' ;
 
-set rtp+=/opt/homebrew/opt/fzf
