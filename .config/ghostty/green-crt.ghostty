@@ -8,6 +8,7 @@ cursor-color = #afffb9
 cursor-text = #000000
 cursor-style = block
 cursor-style-blink = false
+confirm-close-surface = false
 shell-integration-features = no-cursor
 selection-background = #71cf82
 selection-foreground = #000000
