@@ -57,10 +57,12 @@ class Carousel(Gtk.Window):
         GtkLayerShell.set_exclusive_zone(self, -1)
         for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM, GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
             GtkLayerShell.set_anchor(self, edge, True)
-        self.set_visual(self.get_screen().get_rgba_visual())
         style = Gtk.CssProvider()
-        style.load_from_data(b"window { background-color: rgba(23, 28, 37, 0.84); }")
-        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        background = f'url("{active.as_uri()}")' if active and active.is_file() else "none"
+        style.load_from_data(f"""window {{
+            background: #171c25 {background} center / cover no-repeat;
+        }}""".encode())
+        self.get_style_context().add_provider(style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.deck = Gtk.DrawingArea()
         self.deck.connect("draw", self.draw_cards)
         self.deck.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
