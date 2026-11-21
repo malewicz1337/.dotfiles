@@ -249,6 +249,22 @@ The machine-local `~/.config/gtk-3.0/settings.ini` sets `gtk-application-prefer-
 
 Thunar uses detailed-list view with its menu bar hidden; Ctrl+M restores the menu. Home, Desktop, Recent and Trash remain in the sidebar, with Downloads and Pictures bookmarked in the machine-local `~/.config/gtk-3.0/bookmarks`. The auto-hidden panel, wallpaper controls and Ghostty artwork are unchanged.
 
+**Thunar and Desktop Theme.** `sync-appearance` renders `thunar.css.in` to `~/.local/state/waypaper/appearance/thunar.css` for Wallpaper, Nord, Gruvbox Dark, and Catppuccin Mocha. Only Thunar browsing windows are styled: an opaque file list, lighter sidebar and toolbar, solid row selection, separate keyboard-focus outline, and an underline on the active tab. Papirus-Dark, other GTK applications, and file dialogs keep their own styles.
+
+With Waypaper linked as above, install the import without replacing an existing GTK stylesheet:
+
+```bash
+~/.config/waypaper/sync-appearance --init
+mkdir -p ~/.config/gtk-3.0
+# If gtk.css already exists, prepend the import from the tracked file instead.
+ln -s "$DOTFILES/.config/gtk-3.0/gtk.css" ~/.config/gtk-3.0/gtk.css
+xfconf-query -c thunar -p /misc-highlighting-enabled -n -t bool -s false
+```
+
+Thunar 4.20's **View → Show File Highlight** paints native selected rows over GTK styling. Turning it off allows themed selections and hides, but does not erase, per-file highlight colors. Theme switches never quit Thunar: both existing and newly opened windows in a running process retain their old palette. A fresh process picks up the change. To apply it immediately, **finish any transfers first**, then use `thunar -q` and reopen with Super+E.
+
+To roll back, remove only this import (or unlink `gtk.css` if it is the link above) and restore **Show File Highlight**. If the preference was previously unset, `xfconf-query -c thunar -p /misc-highlighting-enabled -r` restores its native default.
+
 Live checks covered dark Thunar rendering, directory opening, D-Bus ShowItems selection, Ctrl+M, Trash access and wallpaper restore/cycling. Restarting awww did not recreate desktop icons. All 67 files in `~/Desktop/oil-git.nvim` matched their pre-change hashes. A fresh login and removable-drive mounting were not exercised.
 
 Pre-change files and preference values are saved under `~/.local/state/desktop-backups/minimal-20261028-193202/`. For rollback, restore only the affected configuration and launcher changes after reviewing intervening edits, restore the GSettings/Thunar values recorded in `preferences.json`, and remove the newly added GTK settings/bookmark files if still unchanged. Reload Hyprland and restart affected applications; restarting PCManFM-Qt's `hyprland` desktop profile restores icons. No project files were moved or deleted.

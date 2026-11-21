@@ -1,0 +1,123 @@
+window.thunar {
+  background: $base;
+  color: $text;
+  opacity: 1;
+}
+
+window.thunar toolbar,
+window.thunar .sidebar,
+window.thunar .sidebar treeview.view,
+window.thunar notebook > header {
+  background: $surface;
+  color: $text;
+  border: none;
+  box-shadow: none;
+}
+
+window.thunar toolbar button:not(:disabled) {
+  color: $text;
+}
+
+window.thunar .standard-view treeview.view {
+  background: $base;
+  color: $text;
+  -GtkTreeView-vertical-separator: 2;
+}
+
+window.thunar .split-view-inactive-pane .standard-view treeview.view:not(:selected) {
+  background-color: mix($base, $surface, 0.5);
+}
+
+/* GtkTreeView draws cells itself; only the keyboard cursor gets this outline. */
+window.thunar .standard-view treeview.view,
+window.thunar .sidebar treeview.view {
+  outline: 1px solid $accent;
+  outline-offset: -1px;
+}
+
+window.thunar .standard-view treeview.cell,
+window.thunar .sidebar treeview.cell {
+  border: none;
+  border-radius: 0;
+}
+
+window.thunar .standard-view treeview.cell:hover:not(:selected),
+window.thunar .sidebar treeview.cell:hover:not(:selected) {
+  background: mix($surface, $text, 0.08);
+}
+
+window.thunar .standard-view treeview.view:selected,
+window.thunar .sidebar treeview.view:selected {
+  background: mix($base, $accent, 0.36);
+  color: $text;
+}
+
+window.thunar .standard-view treeview.view:selected:backdrop,
+window.thunar .sidebar treeview.view:selected:backdrop {
+  background: mix($base, $accent, 0.23);
+}
+
+window.thunar .standard-view treeview.view header button {
+  background: $base;
+  color: $muted;
+  border: none;
+  border-bottom: 1px solid $surface;
+  border-radius: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+window.thunar .standard-view treeview.view header button:hover {
+  background: $surface;
+  color: $text;
+}
+
+window.thunar toolbar entry,
+window.thunar treeview.view entry {
+  background: $base;
+  color: $text;
+  border: 1px solid mix($surface, $muted, 0.28);
+  box-shadow: none;
+  caret-color: $accent;
+}
+
+window.thunar toolbar entry:focus,
+window.thunar treeview.view entry:focus {
+  border-color: $accent;
+  box-shadow: inset 0 0 0 1px $accent;
+}
+
+window.thunar toolbar entry selection,
+window.thunar treeview.view entry selection {
+  background: $accent;
+  color: $base;
+}
+
+window.thunar notebook > header > tabs > tab {
+  background: $surface;
+  color: $muted;
+  border: none;
+  box-shadow: none;
+}
+
+window.thunar notebook > header > tabs > tab:hover {
+  background: mix($surface, $text, 0.08);
+  color: $text;
+}
+
+window.thunar notebook > header > tabs > tab:checked {
+  background: $base;
+  color: $text;
+  box-shadow: inset 0 -2px $accent;
+}
+
+window.thunar statusbar {
+  background: $base;
+  color: $muted;
+}
+
+window.thunar .standard-view treeview.view:disabled,
+window.thunar .sidebar treeview.view:disabled,
+window.thunar toolbar entry:disabled {
+  color: $muted;
+}
