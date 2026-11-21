@@ -1,0 +1,150 @@
+#!/usr/bin/python3
+import fcntl
+import os
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, GLib, GLibUnix, Gtk, GtkLayerShell
+
+EFFECTS = ("Normal", "Moonlight", "Ink", "Matte", "Focus")
+STATE = Path(GLib.get_user_state_dir()) / "hypr/screen-effect"
+HINT = "↑↓ Preview   Enter Keep   Esc Cancel"
+CSS = b"""
+window { background-color: transparent; }
+#panel { background: #2e3440; color: #d8dee9; border: 1px solid #88c0d0; padding: 12px; }
+#title { font-weight: bold; }
+list { background: transparent; }
+row { color: #d8dee9; min-height: 32px; padding: 0 8px; }
+row:selected { background: #434c5e; color: #eceff4; box-shadow: inset 2px 0 #88c0d0; }
+#hint { color: #c4ccd8; }
+"""
+
+
+def evaluate(expression):
+    result = subprocess.run(["hyprctl", "eval", expression], capture_output=True, text=True)
+    if result.returncode or result.stdout.strip() != "ok":
+        raise RuntimeError((result.stderr or result.stdout).strip() or "hyprctl eval failed")
+
+
+class Picker(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Screen effects")
+        self.previewed = False
+        GtkLayerShell.init_for_window(self)
+        GtkLayerShell.set_namespace(self, "screen-effects")
+        GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.EXCLUSIVE)
+        GtkLayerShell.set_exclusive_zone(self, -1)
+        for edge in (GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT, GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM):
+            GtkLayerShell.set_anchor(self, edge, True)
+
+        screen = self.get_screen()
+        self.set_visual(screen.get_rgba_visual())
+        css = Gtk.CssProvider()
+        css.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        overlay = Gtk.Overlay()
+        self.add(overlay)
+        backdrop = Gtk.EventBox()
+        backdrop.set_visible_window(False)
+        backdrop.connect("button-press-event", lambda *_: self.destroy() or True)
+        overlay.add(backdrop)
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, name="panel")
+        panel.set_halign(Gtk.Align.END)
+        panel.set_valign(Gtk.Align.START)
+        panel.set_margin_end(16)
+        panel.set_margin_top(16)
+        overlay.add_overlay(panel)
+        panel.add(Gtk.Label(label="Screen effects", xalign=0, name="title"))
+        self.choices = Gtk.ListBox()
+        self.choices.set_selection_mode(Gtk.SelectionMode.BROWSE)
+        self.choices.set_activate_on_single_click(False)
+        self.choices.get_accessible().set_name("Screen effects")
+        for name in EFFECTS:
+            self.choices.add(Gtk.Label(label=name, xalign=0))
+        panel.add(self.choices)
+        self.hint = Gtk.Label(label=HINT, xalign=0, name="hint")
+        panel.add(self.hint)
+        try:
+            saved = STATE.read_bytes().strip()
+        except FileNotFoundError:
+            saved = b""
+        index = next((i for i, name in enumerate(EFFECTS) if name.encode() == saved), 0)
+        row = self.choices.get_row_at_index(index)
+        self.choices.select_row(row)
+        row.grab_focus()
+        self.choices.connect("row-selected", self.selected)
+        self.connect("key-press-event", self.key_pressed)
+        self.connect("destroy", lambda *_: Gtk.main_quit())
+
+    def preview(self, row):
+        name = EFFECTS[row.get_index()]
+        first = "false" if self.previewed else "true"
+        evaluate(f'preview_screen_effect("{name}", {first})')
+        self.previewed = True
+        return name
+
+    def selected(self, choices, row):
+        if row is None:
+            return
+        try:
+            self.preview(row)
+            self.hint.set_text(HINT)
+        except (OSError, RuntimeError) as error:
+            print(error, file=sys.stderr)
+            self.hint.set_text("Preview failed. Esc to cancel.")
+
+    def keep(self, row):
+        try:
+            # A config reload while the overlay was open may have reset the preview.
+            name = self.preview(row)
+            STATE.parent.mkdir(parents=True, exist_ok=True)
+            temporary = STATE.with_suffix(".tmp")
+            temporary.write_text(name + "\n", encoding="ascii")
+            temporary.replace(STATE)
+        except (OSError, RuntimeError) as error:
+            print(error, file=sys.stderr)
+            self.hint.set_text("Could not keep effect. Esc to cancel.")
+            return
+        self.previewed = False
+        self.destroy()
+
+    def key_pressed(self, window, event):
+        row = self.choices.get_selected_row()
+        if event.keyval == Gdk.KEY_Escape:
+            self.destroy()
+        elif event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            self.keep(row)
+        elif event.keyval in (Gdk.KEY_Up, Gdk.KEY_Down, Gdk.KEY_Left, Gdk.KEY_Right):
+            step = 1 if event.keyval in (Gdk.KEY_Down, Gdk.KEY_Right) else -1
+            row = self.choices.get_row_at_index((row.get_index() + step) % len(EFFECTS))
+            self.choices.select_row(row)
+            row.grab_focus()
+        else:
+            return False
+        return True
+
+
+if __name__ == "__main__":
+    with (Path(GLib.get_user_runtime_dir()) / "screen-effect-picker.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit(0)
+        picker = Picker()
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, sig, lambda *_: picker.destroy() or False)
+        try:
+            picker.show_all()
+            Gtk.main()
+        finally:
+            if picker.previewed:
+                evaluate("preview_screen_effect()")

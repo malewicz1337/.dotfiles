@@ -1,0 +1,65 @@
+#!/usr/bin/python3
+import argparse
+import colorsys
+import fcntl
+import json
+import os
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+STATE = Path.home() / ".local/state/waypaper"
+PALETTE = STATE / "appearance"
+
+
+def render_wallpaper(destination):
+    from PIL import Image, ImageOps
+
+    outputs = json.loads(subprocess.check_output(["awww", "query", "--json"]))[""]
+    if not outputs:
+        raise ValueError("awww has no active outputs")
+    output = next((item for item in outputs if item["name"] == "eDP-1"), outputs[0])
+    path = output["displaying"].get("image")
+    if not path:
+        raise ValueError(f"{output['name']} is not displaying an image")
+    size = tuple(round(output[axis] * output["scale"]) for axis in ("width", "height"))
+    with Image.open(path) as source:
+        source.draft("RGB", size)
+        cover = ImageOps.fit(source if source.mode == "RGB" else source.convert("RGB"),
+                             size, Image.Resampling.LANCZOS)
+    sample = cover.resize((64, 64), Image.Resampling.BOX).quantize(8).convert("RGB")
+    # Favor a populous color cluster with some chroma over a black or white background.
+    _, rgb = max(sample.getcolors(), key=lambda item: item[0] * (24 + max(item[1]) - min(item[1])))
+    hue, _, saturation = colorsys.rgb_to_hls(*(channel / 255 for channel in rgb))
+    accent = colorsys.hls_to_rgb(hue, 0.70, min(saturation, 0.32))
+    cover.point(lambda channel: channel * 0.52).save(destination, "JPEG", quality=90)
+    return bytes(round(channel * 255) for channel in accent).hex()
+
+
+def sync(initialize):
+    os.umask(0o077)
+    PALETTE.mkdir(parents=True, exist_ok=True)
+    with (STATE / "appearance.lock").open("a") as lock:
+        # Query after taking the lock: delayed Waypaper hooks must see the latest applied image.
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with TemporaryDirectory(dir=STATE) as temporary:
+            staging = Path(temporary)
+            accent = "88c0d0" if initialize else render_wallpaper(staging / "lock.jpg")
+            for name, text in (("waybar.css", f"@define-color wallpaper_accent #{accent};\n"),
+                               ("fuzzel.ini", f"[colors]\nborder={accent}ff\n")):
+                target = PALETTE / name
+                if target.exists() and (initialize or target.read_text() == text):
+                    continue
+                (staging / name).write_text(text)
+                (staging / name).replace(target)
+            if not initialize:
+                (staging / "lock.jpg").replace(STATE / "lock.jpg")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Match the lock background and desktop accent to awww.")
+    parser.add_argument("--init", action="store_true", help="seed missing accent files before first use")
+    try:
+        sync(parser.parse_args().init)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"sync-appearance: {error}\n")
