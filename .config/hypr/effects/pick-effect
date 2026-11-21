@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 import fcntl
-import os
+import math
 import signal
 import subprocess
 import sys
@@ -15,16 +15,8 @@ from gi.repository import Gdk, GLib, GLibUnix, Gtk, GtkLayerShell
 
 EFFECTS = ("Normal", "Moonlight", "Ink", "Matte", "Focus")
 STATE = Path(GLib.get_user_state_dir()) / "hypr/screen-effect"
-HINT = "↑↓ Preview   Enter Keep   Esc Cancel"
-CSS = b"""
-window { background-color: transparent; }
-#panel { background: #2e3440; color: #d8dee9; border: 1px solid #88c0d0; padding: 12px; }
-#title { font-weight: bold; }
-list { background: transparent; }
-row { color: #d8dee9; min-height: 32px; padding: 0 8px; }
-row:selected { background: #434c5e; color: #eceff4; box-shadow: inset 2px 0 #88c0d0; }
-#hint { color: #c4ccd8; }
-"""
+ICONS = ("display-brightness-symbolic", "weather-clear-night-symbolic", "draw-freehand-symbolic",
+         "camera-photo-symbolic", "view-fullscreen-symbolic")
 
 
 def evaluate(expression):
@@ -48,86 +40,167 @@ class Picker(Gtk.Window):
         screen = self.get_screen()
         self.set_visual(screen.get_rgba_visual())
         css = Gtk.CssProvider()
-        css.load_from_data(CSS)
+        photo = Path.home() / ".local/state/waypaper/lock.jpg"
+        artwork = f'url("{photo.as_uri()}")' if photo.is_file() else "none"
+        css.load_from_data(f"""
+            window {{ background-color: rgba(16, 20, 27, 0.24); }}
+            button {{
+                padding: 0; border: 1px solid #687887; border-radius: 0; box-shadow: none;
+                background: #35424e {artwork} center / cover no-repeat;
+            }}
+            #moonlight {{ background-image: linear-gradient(rgba(82,119,163,.30), rgba(25,44,76,.28)), {artwork}; }}
+            #ink {{ background-image: linear-gradient(rgba(216,207,180,.20), rgba(58,53,43,.30)), {artwork}; }}
+            #matte {{ background-image: linear-gradient(rgba(218,201,190,.23), rgba(161,143,148,.20)), {artwork}; }}
+            #focus {{ background-image: linear-gradient(to right, rgba(0,0,0,.4), transparent 38%, transparent 62%, rgba(0,0,0,.4)), {artwork}; }}
+            button:checked {{ border: 2px solid #88c0d0; }}
+            button:hover {{ border-color: #d8dee9; }}
+            button image {{
+                color: #eceff4; background-color: rgba(23, 28, 37, 0.82);
+                padding: 8px; border-radius: 50%;
+            }}
+        """.encode())
         Gtk.StyleContext.add_provider_for_screen(screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-        overlay = Gtk.Overlay()
-        self.add(overlay)
+        self.strip = Gtk.Fixed()
         backdrop = Gtk.EventBox()
         backdrop.set_visible_window(False)
-        backdrop.connect("button-press-event", lambda *_: self.destroy() or True)
-        overlay.add(backdrop)
-        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, name="panel")
-        panel.set_halign(Gtk.Align.END)
-        panel.set_valign(Gtk.Align.START)
-        panel.set_margin_end(16)
-        panel.set_margin_top(16)
-        overlay.add_overlay(panel)
-        panel.add(Gtk.Label(label="Screen effects", xalign=0, name="title"))
-        self.choices = Gtk.ListBox()
-        self.choices.set_selection_mode(Gtk.SelectionMode.BROWSE)
-        self.choices.set_activate_on_single_click(False)
-        self.choices.get_accessible().set_name("Screen effects")
-        for name in EFFECTS:
-            self.choices.add(Gtk.Label(label=name, xalign=0))
-        panel.add(self.choices)
-        self.hint = Gtk.Label(label=HINT, xalign=0, name="hint")
-        panel.add(self.hint)
+        backdrop.add(self.strip)
+        self.add(backdrop)
+        backdrop.connect("button-press-event", self.backdrop_pressed)
         try:
             saved = STATE.read_bytes().strip()
         except FileNotFoundError:
             saved = b""
-        index = next((i for i, name in enumerate(EFFECTS) if name.encode() == saved), 0)
-        row = self.choices.get_row_at_index(index)
-        self.choices.select_row(row)
-        row.grab_focus()
-        self.choices.connect("row-selected", self.selected)
+        self.target = next((i for i, name in enumerate(EFFECTS) if name.encode() == saved), 0)
+        self.position = float(self.target)
+        self.goal = self.position
+        self.tick = None
+        self.cards = []
+        for i, (name, icon) in enumerate(zip(EFFECTS, ICONS)):
+            card = Gtk.Button()
+            card.set_name(name.lower())
+            card.set_can_focus(False)
+            card.get_accessible().set_name(name)
+            image = Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.LARGE_TOOLBAR)
+            image.set_pixel_size(32)
+            image.set_halign(Gtk.Align.CENTER)
+            image.set_valign(Gtk.Align.CENTER)
+            card.add(image)
+            card.connect("clicked", lambda _, index=i: self.select(self.target + self.offset(index, self.target)))
+            self.strip.put(card, 0, 0)
+            self.cards.append(card)
+        self.mark_selection()
+        self.strip_size = (0, 0)
+        self.strip.connect("size-allocate", self.resized)
+        self.add_events(Gdk.EventMask.SCROLL_MASK | Gdk.EventMask.SMOOTH_SCROLL_MASK)
+        self.connect("scroll-event", self.scrolled)
         self.connect("key-press-event", self.key_pressed)
         self.connect("destroy", lambda *_: Gtk.main_quit())
 
-    def preview(self, row):
-        name = EFFECTS[row.get_index()]
+    def offset(self, index, position):
+        count = len(EFFECTS)
+        return (index - position + count / 2) % count - count / 2
+
+    def mark_selection(self):
+        for i, card in enumerate(self.cards):
+            if i == self.target % len(EFFECTS):
+                card.set_state_flags(Gtk.StateFlags.CHECKED, False)
+            else:
+                card.unset_state_flags(Gtk.StateFlags.CHECKED)
+
+    def resized(self, strip, rect):
+        if self.strip_size != (rect.width, rect.height):
+            self.strip_size = (rect.width, rect.height)
+            GLib.idle_add(self.place_cards)
+
+    def place_cards(self):
+        width, height = self.strip_size
+        h = min(height * 0.42, width * 0.32, 384)
+        for i, card in enumerate(self.cards):
+            dx = self.offset(i, self.position)
+            depth = abs(dx)
+            scale = 0.90 ** depth
+            w, ch = round(h * 0.5 * scale), round(h * scale)
+            distance = h * 0.5 * (1 - scale) / -math.log(0.90) + 6 * depth
+            self.strip.move(card, round((width - w) / 2 + math.copysign(distance, dx)), (height - ch) // 2)
+            card.set_size_request(max(1, w), max(1, ch))
+            card.set_opacity(min(1.0, len(EFFECTS) - 2 * depth))
+
+    def preview(self, index):
+        name = EFFECTS[index % len(EFFECTS)]
         first = "false" if self.previewed else "true"
         evaluate(f'preview_screen_effect("{name}", {first})')
         self.previewed = True
         return name
 
-    def selected(self, choices, row):
-        if row is None:
-            return
-        try:
-            self.preview(row)
-            self.hint.set_text(HINT)
-        except (OSError, RuntimeError) as error:
-            print(error, file=sys.stderr)
-            self.hint.set_text("Preview failed. Esc to cancel.")
+    def select(self, goal):
+        slot = round(goal)
+        if self.target != slot:
+            try:
+                self.preview(slot)
+            except (OSError, RuntimeError) as error:
+                print(error, file=sys.stderr)
+                return
+            self.target = slot
+            self.mark_selection()
+        self.goal = goal
+        self.changed = GLib.get_monotonic_time()
+        if not self.get_settings().get_property("gtk-enable-animations"):
+            self.position = slot
+            self.place_cards()
+        elif self.tick is None:
+            self.last_frame = self.changed
+            self.tick = self.strip.add_tick_callback(self.animate)
 
-    def keep(self, row):
+    def animate(self, widget, clock):
+        now = clock.get_frame_time()
+        if now - self.changed >= 100_000:
+            self.goal = self.target
+        dt = max(0, now - self.last_frame) / 1_000_000
+        self.last_frame = now
+        self.position = self.goal + (self.position - self.goal) * math.exp(-18 * dt)
+        done = self.goal == self.target and abs(self.goal - self.position) < 0.001
+        if done:
+            self.position = self.target
+            self.tick = None
+        self.place_cards()
+        return not done
+
+    def scrolled(self, window, event):
+        if event.direction == Gdk.ScrollDirection.SMOOTH:
+            _, dx, dy = event.get_scroll_deltas()
+            self.select(self.target if event.is_scroll_stop_event() else self.goal + (dx if abs(dx) > abs(dy) else dy))
+        else:
+            self.select(self.target + (1 if event.direction in (Gdk.ScrollDirection.RIGHT, Gdk.ScrollDirection.DOWN) else -1))
+        return True
+
+    def backdrop_pressed(self, widget, event):
+        if event.button == 1:
+            self.destroy()
+            return True
+        return False
+
+    def keep(self):
         try:
-            # A config reload while the overlay was open may have reset the preview.
-            name = self.preview(row)
+            name = self.preview(self.target)
             STATE.parent.mkdir(parents=True, exist_ok=True)
             temporary = STATE.with_suffix(".tmp")
             temporary.write_text(name + "\n", encoding="ascii")
             temporary.replace(STATE)
         except (OSError, RuntimeError) as error:
             print(error, file=sys.stderr)
-            self.hint.set_text("Could not keep effect. Esc to cancel.")
             return
         self.previewed = False
         self.destroy()
 
     def key_pressed(self, window, event):
-        row = self.choices.get_selected_row()
         if event.keyval == Gdk.KEY_Escape:
             self.destroy()
         elif event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
-            self.keep(row)
+            self.keep()
         elif event.keyval in (Gdk.KEY_Up, Gdk.KEY_Down, Gdk.KEY_Left, Gdk.KEY_Right):
             step = 1 if event.keyval in (Gdk.KEY_Down, Gdk.KEY_Right) else -1
-            row = self.choices.get_row_at_index((row.get_index() + step) % len(EFFECTS))
-            self.choices.select_row(row)
-            row.grab_focus()
+            self.select(self.target + step)
         else:
             return False
         return True
