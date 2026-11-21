@@ -1,0 +1,81 @@
+#!/usr/bin/python3
+import json
+
+from gi.repository import Gio, GLib
+
+
+MPRIS = "org.mpris.MediaPlayer2"
+ICONS = {"playing": "", "paused": "", "stopped": ""}
+
+
+def proxy(interface):
+    return Gio.DBusProxy.new_for_bus_sync(
+        Gio.BusType.SESSION, Gio.DBusProxyFlags.NONE, None,
+        f"{MPRIS}.playerctld", "/org/mpris/MediaPlayer2", interface, None,
+    )
+
+
+def cached(proxy, name, default):
+    value = proxy.get_cached_property(name)
+    return default if value is None else value.unpack()
+
+
+class MediaStatus:
+    def __init__(self):
+        self.source = proxy(MPRIS)
+        self.player = proxy(f"{MPRIS}.Player")
+        self.timeout = 0
+        self.expired = False
+        self.render_pending = False
+        self.source.connect("g-properties-changed", self.changed)
+        self.player.connect("g-properties-changed", self.changed)
+        self.update()
+
+    def changed(self, proxy, changed, invalidated):
+        keys = ("Identity",) if proxy == self.source else ("PlaybackStatus", "Metadata")
+        if any(key in invalidated or changed.lookup_value(key, None) is not None for key in keys):
+            self.update()
+
+    def update(self):
+        if cached(self.player, "PlaybackStatus", None) == "Playing":
+            if self.timeout:
+                GLib.source_remove(self.timeout)
+                self.timeout = 0
+            self.expired = False
+        elif not self.timeout and not self.expired:
+            # Time without a player counts toward the same uninterrupted idle period.
+            self.timeout = GLib.timeout_add(300_000, self.expire)
+
+        # playerctld announces a source switch on both MPRIS interfaces.
+        if not self.render_pending:
+            self.render_pending = True
+            GLib.idle_add(self.render)
+
+    def expire(self):
+        self.timeout = 0
+        self.expired = True
+        self.update()
+        return GLib.SOURCE_REMOVE
+
+    def render(self):
+        self.render_pending = False
+        status = cached(self.player, "PlaybackStatus", "").lower()
+        text = tooltip = ""
+        if status in ICONS and not self.expired:
+            metadata = cached(self.player, "Metadata", {})
+            title = " ".join(metadata.get("xesam:title", "").split())
+            artist = ", ".join(metadata.get("xesam:artist", []))
+            source = cached(self.source, "Identity", "")
+            label = title or source
+            if len(label) > 24:
+                label = label[:23] + "…"
+            text = f"{ICONS[status]} {label}".rstrip()
+            tooltip = "\n".join(filter(None, (source, artist, title)))
+        print(json.dumps({"text": text, "tooltip": tooltip, "class": status or "stopped"},
+                         ensure_ascii=False), flush=True)
+        return GLib.SOURCE_REMOVE
+
+
+if __name__ == "__main__":
+    monitor = MediaStatus()
+    GLib.MainLoop().run()
