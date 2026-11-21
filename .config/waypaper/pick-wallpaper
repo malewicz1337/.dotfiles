@@ -47,14 +47,6 @@ class Carousel(Gtk.Window):
         except OSError as error:
             self.paths = []
             print(error, file=sys.stderr)
-        self.all_paths = self.paths
-        try:
-            names = (Path.home() / ".config/waypaper/anime-shelf").read_text(encoding="utf-8").splitlines()
-        except (OSError, UnicodeError) as error:
-            print(error, file=sys.stderr)
-            names = []
-        available = {path.name: path for path in self.all_paths}
-        self.anime_paths = [available[name] for name in dict.fromkeys(names) if name in available]
         state = configparser.ConfigParser(interpolation=None)
         state.read(Path.home() / ".local/state/waypaper/state.ini")
         saved = state.get("State", "wallpaper", fallback="").splitlines()
@@ -84,34 +76,7 @@ class Carousel(Gtk.Window):
 
     def update_accessible_name(self):
         name = self.paths[self.target % len(self.paths)].name if self.paths else "No wallpapers"
-        shelf = "Anime" if self.paths is self.anime_paths else "All"
-        self.deck.get_accessible().set_name(f"{shelf}: {name}")
-
-    def toggle_shelf(self):
-        selected = self.paths[self.target % len(self.paths)] if self.paths else None
-        if self.paths is self.all_paths:
-            self.all_selection = selected
-            self.paths = self.anime_paths
-        else:
-            self.paths = self.all_paths
-            selected = selected or self.all_selection
-        self.target = self.paths.index(selected) if selected in self.paths else 0
-        if self.tick is not None:
-            self.deck.remove_tick_callback(self.tick)
-            self.tick = None
-        self.position = self.goal = float(self.target)
-        self.velocity = 0.0
-        self.hits.clear()
-        path = self.paths[self.target] if self.paths else None
-        if self.backdrop_key is not None and self.backdrop_key[0] != path:
-            if self.backdrop_work is not None:
-                self.backdrop_work.cancel()
-                self.backdrop_work = None
-            self.backdrop = self.backdrop_key = None
-        elif self.backdrop_work is not None:
-            self.backdrop = None
-        self.update_accessible_name()
-        self.deck.queue_draw()
+        self.deck.get_accessible().set_name(name)
 
     def load(self, path):
         if path not in self.pending:
@@ -262,8 +227,6 @@ class Carousel(Gtk.Window):
     def key_pressed(self, window, event):
         if event.keyval == Gdk.KEY_Escape:
             self.destroy()
-        elif event.keyval in (Gdk.KEY_a, Gdk.KEY_A):
-            self.toggle_shelf()
         elif event.keyval in (Gdk.KEY_Left, Gdk.KEY_Right):
             self.select(self.target + (1 if event.keyval == Gdk.KEY_Right else -1))
         elif event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):

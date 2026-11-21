@@ -1,9 +1,0 @@
-{
-    "modules": [
-        { "type": "os", "format": "{name}" },
-        { "type": "kernel", "format": "{release}" },
-        "shell",
-        "uptime",
-        { "type": "memory", "format": "{used} ({percentage})" }
-    ]
-}

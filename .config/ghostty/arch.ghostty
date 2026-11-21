@@ -1,0 +1,12 @@
+title = Arch Linux
+background = #000000
+foreground = #dddddd
+cursor-color = #1793d1
+cursor-style = block
+cursor-style-blink = false
+palette = 6=#1793d1
+palette = 14=#1793d1
+window-save-state = never
+working-directory = home
+shell-integration = none
+command = /bin/sh -c 'fastfetch --config none --pipe false --logo Arch_small --structure Break; exec /usr/bin/bash --rcfile /etc/skel/.bashrc -i'
