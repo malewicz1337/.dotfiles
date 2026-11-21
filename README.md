@@ -91,6 +91,8 @@ Before using the common links on Linux or another account:
 
 The remaining Fish, Bash, Starship, Git, Vim, Neovim, and tmux configuration is the Linux base.
 
+Click the clock for a date-only month calendar (requires `python-gobject`, `gtk3`, and `gtk-layer-shell`). Browse with the month arrows, or use the arrow keys on a date. **Today** returns to the current date. Escape, another clock click, or a click outside dismisses the calendar without activating the window underneath.
+
 ## Bootstrap
 
 ### Fish
