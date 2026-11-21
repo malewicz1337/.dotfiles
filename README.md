@@ -175,7 +175,7 @@ Mouse and touchpad `scroll_factor` are each `0.25`, down from `1.0`; terminal-sp
 
 The pre-adjustment Kitty, Fish, Hyprland, and README files are saved in `~/.local/state/desktop-backups/20261028-input/`. To undo only the cursor/scroll adjustment, restore those files to their original paths, set GTK cursor size back to `24`, reload Hyprland, run `hyprctl setcursor default 24`, and reload Kitty. Update the activation environment to match with `env HYPRCURSOR_SIZE=24 XCURSOR_SIZE=24 dbus-update-activation-environment --systemd HYPRCURSOR_SIZE XCURSOR_SIZE`, then reopen affected applications.
 
-Bind the volume and display-brightness keys in `~/.config/hypr/hyprland.lua` to `~/.config/mako/hardware-meter volume up|down|mute` and `~/.config/mako/hardware-meter brightness up|down`. Keep repeat enabled for up/down only. Both controls update one themed bottom-center meter in 5% steps; mute shows an empty meter. It clears after 1.2 seconds and is not saved to notification history.
+Bind the volume and display-brightness keys in `~/.config/hypr/hyprland.lua` to `~/.config/mako/hardware-meter volume up|down|mute` and `~/.config/mako/hardware-meter brightness up|down`. Keep repeat enabled for up/down only. Both controls update one themed top-center meter below Waybar in 5% steps; mute shows an empty meter. It clears after 1.2 seconds and is not saved to notification history.
 
 ### Desktop tools and window controls
 
