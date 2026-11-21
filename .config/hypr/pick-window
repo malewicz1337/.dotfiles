@@ -4,14 +4,13 @@ set -euo pipefail
 rows=$(hyprctl -j clients | jq -r '
     def single_line: tostring | gsub("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]+"; " ");
     .[] | select(.mapped and .visible and (.hidden | not) and .acceptsInput)
-    | [.workspace.name // .workspace.id,
+    | ["\(.address):\(.stableId)", (.workspace.name // .workspace.id),
        (if .class == "" then .initialClass else .class end), .title]
-      as $fields
-    | "\(.address):\(.stableId)\t\($fields | map(single_line) | join(" · "))"
+    | map(single_line) | join("\t")
 ')
 [[ -n $rows ]] || exit 0
 
-key=$(fuzzel --dmenu --only-match --with-nth=2 --accept-nth=1 \
+key=$(fuzzel --dmenu --only-match --with-nth='{2} · {3} · {4}' --match-nth='{3} {4}' --accept-nth=1 \
     --override=key-bindings.execute-input=none --prompt 'Windows: ' <<< "$rows") || {
     status=$?
     [[ $status == 2 ]] && exit 0
