@@ -21,13 +21,13 @@ SIZE = (384, 768)
 HEIGHT_FRACTION = 0.42
 
 
-def thumbnail(path):
+def cropped_image(path, size):
     with Image.open(path) as image:
-        image.draft("RGB", SIZE)
+        image.draft("RGB", size)
         ImageOps.exif_transpose(image, in_place=True)
-        crop = ImageOps.fit(image, SIZE, Image.Resampling.LANCZOS)
+        crop = ImageOps.fit(image, size, Image.Resampling.LANCZOS)
         data = GLib.Bytes.new(crop.convert("RGB").tobytes())
-    return GdkPixbuf.Pixbuf.new_from_bytes(data, GdkPixbuf.Colorspace.RGB, False, 8, *SIZE, SIZE[0] * 3)
+    return GdkPixbuf.Pixbuf.new_from_bytes(data, GdkPixbuf.Colorspace.RGB, False, 8, *size, size[0] * 3)
 
 
 class Carousel(Gtk.Window):
@@ -38,6 +38,9 @@ class Carousel(Gtk.Window):
         self.pending = set()
         self.hits = []
         self.tick = None
+        self.backdrop = None
+        self.backdrop_key = None
+        self.backdrop_work = None
         try:
             self.paths = sorted((p for p in FOLDER.iterdir() if p.suffix.lower() in EXTENSIONS and p.is_file()),
                                 key=lambda p: p.name.casefold())
@@ -60,13 +63,6 @@ class Carousel(Gtk.Window):
         GtkLayerShell.set_exclusive_zone(self, -1)
         for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM, GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
             GtkLayerShell.set_anchor(self, edge, True)
-        style = Gtk.CssProvider()
-        background = f'url("{active.as_uri()}")' if active and active.is_file() else "none"
-        style.load_from_data(f"""window {{
-            background: linear-gradient(rgba(0,0,0,0.22), rgba(0,0,0,0.22)),
-                        #171c25 {background} center / cover no-repeat;
-        }}""".encode())
-        self.get_style_context().add_provider(style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.deck = Gtk.DrawingArea()
         self.deck.connect("draw", self.draw_cards)
         self.deck.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
@@ -85,7 +81,7 @@ class Carousel(Gtk.Window):
     def load(self, index):
         if index not in self.pending:
             self.pending.add(index)
-            work = self.workers.submit(thumbnail, self.paths[index])
+            work = self.workers.submit(cropped_image, self.paths[index], SIZE)
             work.add_done_callback(lambda result: GLib.idle_add(self.loaded, index, result))
 
     def loaded(self, index, result):
@@ -105,8 +101,41 @@ class Carousel(Gtk.Window):
         top = max(0, int(height * (1 - HEIGHT_FRACTION) / 2) - 2)
         self.deck.queue_draw_area(0, top, self.deck.get_allocated_width(), height - 2 * top)
 
+    def draw_backdrop(self, cr, width, height, scale):
+        cr.set_source_rgb(0, 0, 0)
+        cr.paint()
+        if not self.paths or not width or not height:
+            return
+        path = self.paths[self.target % len(self.paths)]
+        size = (width * scale, height * scale)
+        if self.backdrop_key != (path, size):
+            self.backdrop_key = (path, size)
+            if self.backdrop_work is not None:
+                self.backdrop_work.cancel()
+            self.backdrop_work = self.workers.submit(cropped_image, path, size)
+            self.backdrop_work.add_done_callback(lambda work: GLib.idle_add(self.backdrop_loaded, work))
+        if self.backdrop is not None:
+            cr.save()
+            cr.scale(width / self.backdrop.get_width(), height / self.backdrop.get_height())
+            cr.set_source_surface(self.backdrop, 0, 0)
+            cr.paint_with_alpha(0.78)
+            cr.restore()
+
+    def backdrop_loaded(self, work):
+        if work is not self.backdrop_work:
+            return GLib.SOURCE_REMOVE
+        self.backdrop_work = None
+        try:
+            self.backdrop = Gdk.cairo_surface_create_from_pixbuf(work.result(), 1, None)
+        except (OSError, ValueError, Image.DecompressionBombError, GLib.Error) as error:
+            print(f"{self.backdrop_key[0]}: {error}", file=sys.stderr)
+            self.backdrop = None
+        self.deck.queue_draw()
+        return GLib.SOURCE_REMOVE
+
     def draw_cards(self, deck, cr):
         width, height = deck.get_allocated_width(), deck.get_allocated_height()
+        self.draw_backdrop(cr, width, height, deck.get_scale_factor())
         card_height = min(height * HEIGHT_FRACTION, width * 0.32, SIZE[1] / deck.get_scale_factor())
         card_width = card_height * SIZE[0] / SIZE[1]
         count = len(self.paths)
@@ -215,10 +244,7 @@ class Carousel(Gtk.Window):
         cx, cy = event.x, event.y
         for x, y, w, h, slot in self.hits:
             if x <= cx <= x + w and y <= cy <= y + h:
-                if slot == self.target:
-                    self.apply()
-                else:
-                    self.select(slot)
+                self.select(slot)
                 return True
         self.destroy()
         return True
