@@ -7,6 +7,7 @@ cursor-style-blink = false
 palette = 6=#1793d1
 palette = 14=#1793d1
 window-save-state = never
+confirm-close-surface = false
 working-directory = home
 shell-integration = none
 command = direct:/usr/bin/bash --rcfile .config/ghostty/arch.bashrc -i
