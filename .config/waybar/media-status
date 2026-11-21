@@ -1,23 +1,12 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -B
 import json
 
-from gi.repository import Gio, GLib
+from gi.repository import GLib
+
+from now_playing_player import MPRIS, cached, proxy
 
 
-MPRIS = "org.mpris.MediaPlayer2"
 ICONS = {"playing": "", "paused": "", "stopped": ""}
-
-
-def proxy(interface):
-    return Gio.DBusProxy.new_for_bus_sync(
-        Gio.BusType.SESSION, Gio.DBusProxyFlags.NONE, None,
-        f"{MPRIS}.playerctld", "/org/mpris/MediaPlayer2", interface, None,
-    )
-
-
-def cached(proxy, name, default):
-    value = proxy.get_cached_property(name)
-    return default if value is None else value.unpack()
 
 
 class MediaStatus:

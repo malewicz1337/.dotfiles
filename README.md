@@ -177,6 +177,8 @@ The pre-adjustment Kitty, Fish, Hyprland, and README files are saved in `~/.loca
 
 Bind the volume and display-brightness keys in `~/.config/hypr/hyprland.lua` to `~/.config/mako/hardware-meter volume up|down|mute` and `~/.config/mako/hardware-meter brightness up|down`. Keep repeat enabled for up/down only. Both controls update one themed top-center meter below Waybar in 5% steps; mute shows an empty meter. It clears after 1.2 seconds and is not saved to notification history.
 
+Bind `SUPER + ALT + M` to `python3 -B ~/.config/waybar/now-playing.py` in the machine-local Hyprland config. The top-right card follows the same active MPRIS player as Waybar, independently of the bar's idle timeout. Local cover art colors only the play/pause button; remote or missing covers use the text-only layout. Tab through available controls and press Space to activate. Escape, the shortcut, or a click outside the card closes it without changing playback.
+
 ### Desktop tools and window controls
 
 | Shortcut | Action |
@@ -187,6 +189,7 @@ Bind the volume and display-brightness keys in `~/.config/hypr/hyprland.lua` to 
 | Super+Ctrl+W | Open the wallpaper carousel |
 | Super+Ctrl+Enter | Open native Bash in Ghostty with the full-size Arch logo, live system info, and the stock Arch prompt |
 | Super+Ctrl+M | Open Matrix Rain in a borderless Ghostty window; `q` exits |
+| Super+Alt+M | Toggle the Now Playing card on the focused monitor |
 | Super+Ctrl+V | Search clipboard history; Enter restores an item, then paste |
 | Super+Ctrl+L | Lock the session |
 | Super+Ctrl+N | Toggle night light |

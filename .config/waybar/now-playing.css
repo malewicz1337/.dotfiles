@@ -1,0 +1,55 @@
+@import "wallpaper-palette/waybar.css";
+
+window#now-playing-overlay {
+    background: transparent;
+    box-shadow: none;
+}
+
+#now-playing-card {
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: @base;
+    color: @text;
+    font-family: "MonaspiceNe Nerd Font Mono", monospace;
+    font-size: 13px;
+}
+
+#now-playing-card #track-title {
+    min-width: 180px;
+    font-size: 17px;
+    font-weight: bold;
+}
+
+#now-playing-card #media-source,
+#now-playing-card #track-artist {
+    color: @muted;
+}
+
+#now-playing-card button {
+    min-width: 32px;
+    min-height: 32px;
+    margin-top: 4px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    box-shadow: none;
+    color: @text;
+}
+
+#now-playing-card #play-pause {
+    color: @accent;
+}
+
+#now-playing-card button:hover {
+    background: @surface;
+}
+
+#now-playing-card button:focus {
+    outline: 1px solid currentColor;
+    outline-offset: -2px;
+}
+
+#now-playing-card button:disabled {
+    opacity: 0.45;
+}
