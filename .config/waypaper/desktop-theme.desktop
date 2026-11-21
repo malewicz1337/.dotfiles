@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Desktop Theme
+Comment=Choose the desktop color palette
+Exec=sh -c "exec ~/.config/waypaper/sync-appearance --choose"
+Icon=preferences-desktop-theme
+Categories=Settings;DesktopSettings;
+Terminal=false

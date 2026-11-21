@@ -7,9 +7,71 @@ import os
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import NamedTuple
 
 STATE = Path.home() / ".local/state/waypaper"
 PALETTE = STATE / "appearance"
+
+
+class Palette(NamedTuple):
+    base: str
+    surface: str
+    text: str
+    muted: str
+    accent: str
+    warning: str
+    error: str
+    success: str
+
+
+THEMES = {
+    "Nord": Palette("2e3440", "3b4252", "eceff4", "bdc5d1", "88c0d0", "ebcb8b", "f2a3ab", "a3be8c"),
+    "Gruvbox Dark": Palette("282828", "3c3836", "ebdbb2", "c5b595", "fabd2f", "feae70", "fb9b8e", "b8bb26"),
+    "Catppuccin Mocha": Palette("1e1e2e", "313244", "cdd6f4", "bac2de", "cba6f7", "f9e2af", "f38ba8", "a6e3a1"),
+}
+WALLPAPER = "Wallpaper"
+PREFERENCE = STATE / "theme.json"
+
+
+def preferences():
+    try:
+        return json.loads(PREFERENCE.read_text())
+    except FileNotFoundError:
+        return {"theme": WALLPAPER, "wallpaper_accent": THEMES["Nord"].accent}
+
+
+def choose_theme():
+    names = [WALLPAPER, *THEMES]
+    result = subprocess.run(
+        ["fuzzel", "--dmenu", "--only-match", "--prompt=Theme: ", "--lines=4",
+         "--select", preferences()["theme"]],
+        input="\n".join(names) + "\n", text=True, stdout=subprocess.PIPE,
+    )
+    if result.returncode == 2:  # Fuzzel's cancel action
+        return None
+    result.check_returncode()
+    choice = result.stdout.rstrip("\n")
+    if choice not in names:
+        raise ValueError(f"unknown theme: {choice!r}")
+    return choice
+
+
+def theme_files(p):
+    colors = {**p._asdict(), "on_accent": p.base}
+    yield "waybar.css", "".join(f"@define-color {role} #{value};\n" for role, value in colors.items())
+    yield "hyprlock.conf", "".join(f"${role} = rgb({value})\n" for role, value in colors.items())
+
+    launcher = {
+        "background": p.base, "text": p.text, "message": p.text, "prompt": p.accent, "placeholder": p.muted,
+        "input": p.text, "match": p.accent, "selection": p.accent, "selection-text": p.base,
+        "selection-match": p.base, "counter": p.muted, "border": p.accent,
+    }
+    yield "fuzzel.ini", "[colors]\n" + "".join(f"{key}={value}ff\n" for key, value in launcher.items())
+    yield "mako.conf", (
+        f"background-color=#{p.base}ff\ntext-color=#{p.text}ff\nborder-color=#{p.accent}ff\n"
+        f"progress-color=over #{p.accent}40\n\n[urgency=critical]\n"
+        f"background-color=#{p.surface}ff\ntext-color=#{p.text}ff\nborder-color=#{p.error}ff\n"
+    )
 
 
 def render_wallpaper(destination):
@@ -36,30 +98,53 @@ def render_wallpaper(destination):
     return bytes(round(channel * 255) for channel in accent).hex()
 
 
-def sync(initialize):
+def sync(initialize, choice):
     os.umask(0o077)
     PALETTE.mkdir(parents=True, exist_ok=True)
     with (STATE / "appearance.lock").open("a") as lock:
         # Query after taking the lock: delayed Waypaper hooks must see the latest applied image.
         fcntl.flock(lock, fcntl.LOCK_EX)
+        prefs = preferences()
+        if choice is not None:
+            prefs["theme"] = choice
         with TemporaryDirectory(dir=STATE) as temporary:
             staging = Path(temporary)
-            accent = "88c0d0" if initialize else render_wallpaper(staging / "lock.jpg")
-            for name, text in (("waybar.css", f"@define-color wallpaper_accent #{accent};\n"),
-                               ("fuzzel.ini", f"[colors]\nborder={accent}ff\n")):
+            if not initialize and choice is None:
+                prefs["wallpaper_accent"] = render_wallpaper(staging / "lock.jpg")
+            theme = prefs["theme"]
+            if theme == WALLPAPER:
+                palette = THEMES["Nord"]._replace(accent=prefs["wallpaper_accent"])
+            else:
+                palette = THEMES[theme]
+
+            mako_changed = False
+            for name, text in theme_files(palette):
                 target = PALETTE / name
-                if target.exists() and (initialize or target.read_text() == text):
+                if target.exists() and target.read_text() == text:
                     continue
                 (staging / name).write_text(text)
                 (staging / name).replace(target)
-            if not initialize:
+                if name == "mako.conf":
+                    mako_changed = True
+            if not initialize and choice is None:
                 (staging / "lock.jpg").replace(STATE / "lock.jpg")
+            preference_text = json.dumps(prefs) + "\n"
+            if not PREFERENCE.exists() or PREFERENCE.read_text() != preference_text:
+                (staging / "theme.json").write_text(preference_text)
+                (staging / "theme.json").replace(PREFERENCE)
+        if mako_changed and not initialize:
+            subprocess.run(["makoctl", "reload"], check=True)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Match the lock background and desktop accent to awww.")
-    parser.add_argument("--init", action="store_true", help="seed missing accent files before first use")
+    parser = argparse.ArgumentParser(description="Apply desktop colors independently of the lock wallpaper.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--init", action="store_true", help="prepare theme files without a running desktop")
+    mode.add_argument("--choose", action="store_true", help="choose the desktop theme with Fuzzel")
+    args = parser.parse_args()
     try:
-        sync(parser.parse_args().init)
+        choice = choose_theme() if args.choose else None
+        if not args.choose or choice is not None:
+            sync(args.init, choice)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"sync-appearance: {error}\n")

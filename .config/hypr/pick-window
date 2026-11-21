@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+rows=$(hyprctl -j clients | jq -r '
+    def single_line: tostring | gsub("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]+"; " ");
+    .[] | select(.mapped and .visible and (.hidden | not) and .acceptsInput)
+    | [.workspace.name // .workspace.id,
+       (if .class == "" then .initialClass else .class end), .title]
+      as $fields
+    | "\(.address):\(.stableId)\t\($fields | map(single_line) | join(" · "))"
+')
+[[ -n $rows ]] || exit 0
+
+key=$(fuzzel --dmenu --only-match --with-nth=2 --accept-nth=1 \
+    --override=key-bindings.execute-input=none --prompt 'Windows: ' <<< "$rows") || {
+    status=$?
+    [[ $status == 2 ]] && exit 0
+    exit "$status"
+}
+[[ $key =~ ^(0x[[:xdigit:]]+):([[:xdigit:]]+)$ ]] || exit 0
+
+# The window may have closed and its address been reused while the menu was open.
+exec hyprctl eval "local w = hl.get_window('address:${BASH_REMATCH[1]}')
+if w and w.stable_id == '${BASH_REMATCH[2]}' and w.mapped and w.visible and not w.hidden and w.accepts_input then
+    hl.dispatch(hl.dsp.focus({window = w}))
+end"
