@@ -9,4 +9,4 @@ palette = 14=#1793d1
 window-save-state = never
 working-directory = home
 shell-integration = none
-command = /bin/sh -c 'fastfetch --config none --pipe false --logo Arch_small --structure Break; exec /usr/bin/bash --rcfile /etc/skel/.bashrc -i'
+command = direct:/usr/bin/bash --rcfile .config/ghostty/arch.bashrc -i
