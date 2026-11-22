@@ -1,0 +1,34 @@
+window#screenshot-preview {
+    background: transparent;
+    box-shadow: none;
+}
+
+#screenshot-card {
+    padding: 12px;
+    border: 1px solid @surface;
+    border-radius: 14px;
+    background: @base;
+    color: @text;
+    font-family: "MonaspiceNe Nerd Font Mono", monospace;
+    font-size: 13px;
+}
+
+#screenshot-card label {
+    font-weight: bold;
+}
+
+#screenshot-card button {
+    min-height: 32px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 6px;
+    background: @surface;
+    box-shadow: none;
+    text-shadow: none;
+    color: @text;
+}
+
+#screenshot-card button:hover {
+    background: @accent;
+    color: @on_accent;
+}

@@ -1,0 +1,142 @@
+#!/usr/bin/python3
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+import gi
+
+gi.require_version("Gdk", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
+gi.require_version("Gtk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, GtkLayerShell
+
+
+def capture_region():
+    region = subprocess.run(["slurp"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+    geometry = region.stdout.strip()
+    if region.returncode or not geometry:
+        return None
+
+    configured = os.environ.get("XDG_PICTURES_DIR") or GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+    pictures = Path(configured) if configured and os.path.isabs(configured) else Path.home() / "Pictures"
+    pictures.mkdir(mode=0o700, parents=True, exist_ok=True)
+    prefix = time.strftime("Screenshot-%Y-%m-%d_%H-%M-%S-")
+    with tempfile.NamedTemporaryFile(dir=pictures, prefix=prefix, suffix=".png", delete=False) as image:
+        path = Path(image.name)
+        try:
+            subprocess.run(["grim", "-g", geometry, "-"], stdout=image, check=True, timeout=15)
+            if not image.tell():
+                raise OSError("grim returned an empty image")
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+    return path
+
+
+def copy_png(path):
+    with path.open("rb") as image:
+        subprocess.run(["wl-copy", "--type", "image/png"], stdin=image, check=True, timeout=5)
+
+
+def reveal_file(path):
+    interface = "org.freedesktop.FileManager1"
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    bus.call_sync(interface, "/org/freedesktop/FileManager1", interface, "ShowItems",
+                  GLib.Variant("(ass)", ([path.as_uri()], "")), None, Gio.DBusCallFlags.NONE, 5000, None)
+
+
+class Capture(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="local.hypr.ScreenshotPreview")
+        self.selecting = False
+
+    def do_startup(self):
+        Gtk.Application.do_startup(self)
+        palette = Path(GLib.get_user_state_dir()) / "waypaper/appearance/waybar.css"
+        style = Gtk.CssProvider()
+        if palette.is_file():
+            css = Path(__file__).with_name("preview.css").read_bytes()
+            style.load_from_data(palette.read_bytes() + b"\n" + css)
+            Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    def do_activate(self):
+        if self.selecting:
+            return
+        self.selecting = True
+        self.hold()
+        for previous in self.get_windows():
+            previous.destroy()
+        # Let the compositor unmap the previous thumbnail before slurp takes over.
+        Gdk.Display.get_default().sync()
+        threading.Thread(target=self.capture).start()
+
+    def capture(self):
+        path = None
+        try:
+            path = capture_region()
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"Screenshot failed: {error}", file=sys.stderr)
+        finally:
+            GLib.idle_add(self.finished, path)
+
+    def finished(self, path):
+        self.selecting = False
+        try:
+            if path is not None:
+                self.show_preview(path)
+        except GLib.Error as error:
+            print(f"Could not preview {path}: {error}", file=sys.stderr)
+        finally:
+            self.release()
+        return GLib.SOURCE_REMOVE
+
+    def show_preview(self, path):
+        thumbnail = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 244, 138, True)
+        window = Gtk.ApplicationWindow(application=self, title="Screenshot saved", name="screenshot-preview")
+        window.set_visual(window.get_screen().get_rgba_visual())
+        window.set_accept_focus(False)
+        window.set_resizable(False)
+        GtkLayerShell.init_for_window(window)
+        GtkLayerShell.set_namespace(window, "screenshot-preview")
+        GtkLayerShell.set_layer(window, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_keyboard_mode(window, GtkLayerShell.KeyboardMode.NONE)
+        GtkLayerShell.set_exclusive_zone(window, -1)
+        for edge, margin in ((GtkLayerShell.Edge.TOP, 40), (GtkLayerShell.Edge.RIGHT, 8)):
+            GtkLayerShell.set_anchor(window, edge, True)
+            GtkLayerShell.set_margin(window, edge, margin)
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, name="screenshot-card")
+        window.add(card)
+        status = Gtk.Label(label="Screenshot saved", xalign=0)
+        card.add(status)
+        photo = Gtk.Image.new_from_pixbuf(thumbnail)
+        photo.get_accessible().set_name("Captured region")
+        card.add(photo)
+        actions = Gtk.Box(spacing=6)
+        card.add(actions)
+
+        def activate(button, action):
+            try:
+                action(path)
+            except (OSError, subprocess.SubprocessError, GLib.Error) as error:
+                status.set_text(f"{button.get_label()} failed")
+                print(f"{button.get_label()} failed for {path}: {error}", file=sys.stderr)
+            else:
+                window.destroy()
+
+        for label, action in (("Copy", copy_png), ("Open in Thunar", reveal_file)):
+            button = Gtk.Button(label=label)
+            button.connect("clicked", activate, action)
+            actions.pack_start(button, True, True, 0)
+        timer = GLib.timeout_add(6000, window.destroy)
+        window.connect("destroy", lambda *_: GLib.source_remove(timer))
+        window.show_all()
+
+
+if __name__ == "__main__":
+    raise SystemExit(Capture().run())

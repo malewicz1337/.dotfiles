@@ -1,0 +1,220 @@
+#!/usr/bin/python -I
+import codecs
+import io
+import os
+from pathlib import Path
+import re
+import stat
+import sys
+from urllib.parse import unquote_to_bytes, urlsplit
+import warnings
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import GLib
+
+GLib.set_prgname("thunar-quick-look")
+from gi.repository import Atk, Gdk, GdkPixbuf, Gtk
+from PIL import Image, ImageOps
+
+TEXT_BYTES = 64 * 1024
+IMAGE_BYTES = 24 * 1024 * 1024
+Image.MAX_IMAGE_PIXELS = 16_000_000
+LOCAL_FS = {b"btrfs", b"ext2", b"ext3", b"ext4", b"xfs", b"f2fs", b"bcachefs",
+            b"tmpfs", b"overlay", b"zfs", b"vfat", b"exfat", b"ntfs", b"ntfs3",
+            b"iso9660", b"udf", b"squashfs", b"erofs"}
+
+
+class Unavailable(Exception):
+    pass
+
+
+def local_path(argument):
+    if re.match(r"^[A-Za-z][\w+.-]*:", argument):
+        if not argument.lower().startswith("file://"):
+            raise Unavailable("Only local files can be previewed.")
+        uri = urlsplit(argument)
+        if (uri.netloc.lower() not in ("", "localhost") or not uri.path.startswith("/")
+                or re.search(r"[\x00-\x1f\x7f?#]|%(?![0-9a-fA-F]{2})", argument)):
+            raise Unavailable("Expected a local file URI.")
+        argument = os.fsdecode(unquote_to_bytes(uri.path))
+    if not argument or argument.startswith(("//", "\\\\")) or "\x00" in argument:
+        raise Unavailable("Expected a local file path.")
+    return Path(os.path.abspath(argument))
+
+
+def open_local(path):
+    # O_PATH pins each component without opening devices or triggering automounts.
+    # Check the mount before looking up a child; never follow a link onto a server.
+    with open("/proc/self/mountinfo", "rb") as mounts:
+        local_mounts = {row.split(None, 1)[0] for row in mounts
+                        if row.split(b" - ", 1)[1].split(None, 1)[0] in LOCAL_FS}
+    flags = os.O_PATH | os.O_NOFOLLOW
+    fd = os.open("/", flags)
+    try:
+        for part in path.parts:
+            if part != "/":
+                child = os.open(part, flags, dir_fd=fd)
+                os.close(fd)
+                fd = child
+            with open(f"/proc/self/fdinfo/{fd}", "rb") as info:
+                mount = next((s.split()[1] for s in info if s.startswith(b"mnt_id:")), None)
+            if mount not in local_mounts:
+                raise Unavailable("Only files on local disk or memory filesystems can be previewed.")
+            mode = os.fstat(fd).st_mode
+            if stat.S_ISLNK(mode):
+                raise Unavailable("Symbolic links are not followed. Preview the original file instead.")
+        if not stat.S_ISREG(mode):
+            raise Unavailable("Select a regular file to preview.")
+        return open(f"/proc/self/fd/{fd}", "rb")
+    finally:
+        os.close(fd)
+
+
+def image_format(prefix):
+    for signature, fmt in ((b"\x89PNG\r\n\x1a\n", "PNG"), (b"\xff\xd8\xff", "JPEG"),
+                           (b"GIF87a", "GIF"), (b"GIF89a", "GIF"),
+                           (b"II*\0", "TIFF"), (b"MM\0*", "TIFF")):
+        if prefix.startswith(signature):
+            return fmt
+    if prefix.startswith(b"BM") and b"\0" in prefix[2:18]:
+        return "BMP"
+    if prefix[:4] == b"RIFF" and prefix[8:12] == b"WEBP":
+        return "WEBP"
+    return None
+
+
+def image_preview(source, fmt):
+    if os.fstat(source.fileno()).st_size > IMAGE_BYTES:
+        raise Unavailable("Image exceeds the 24 MiB preview limit.")
+    data = source.read(IMAGE_BYTES + 1)
+    if len(data) > IMAGE_BYTES:
+        raise Unavailable("Image exceeds the 24 MiB preview limit.")
+    try:
+        with warnings.catch_warnings(), io.BytesIO(data) as contents:
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(contents, formats=(fmt,)) as image:
+                width, height = image.size
+                animated = getattr(image, "is_animated", False)
+                if max(width, height) > 16384:
+                    raise Unavailable("Image exceeds the 16,384-pixel side limit.")
+                image.thumbnail((2560, 2560), Image.Resampling.LANCZOS)
+                ImageOps.exif_transpose(image, in_place=True)
+                rgba = image.convert("RGBA")
+                pixels = GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(rgba.tobytes()),
+                    GdkPixbuf.Colorspace.RGB, True, 8, rgba.width, rgba.height, rgba.width * 4)
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        raise Unavailable("Image exceeds the 16-megapixel preview limit.") from exc
+    except Unavailable:
+        raise
+    except Exception as exc:
+        # Codec plugins report malformed inputs using different exception types.
+        raise Unavailable("The image is damaged or cannot be decoded.") from exc
+
+    def draw(area, cr):
+        width, height = area.get_allocated_width(), area.get_allocated_height()
+        w, h = pixels.get_width(), pixels.get_height()
+        scale = min(1, width / w, height / h)
+        cr.translate((width - w * scale) / 2, (height - h * scale) / 2)
+        cr.scale(scale, scale)
+        Gdk.cairo_set_source_pixbuf(cr, pixels, 0, 0)
+        cr.paint()
+        return False
+
+    area = Gtk.DrawingArea()
+    area.get_accessible().set_role(Atk.Role.IMAGE)
+    area.get_accessible().set_name("Image preview")
+    area.connect("draw", draw)
+    dimensions = f"{fmt} · {width} × {height}"
+    return area, dimensions + (" · First frame" if animated else "")
+
+
+def text_preview(prefix):
+    truncated = len(prefix) > TEXT_BYTES
+    encoding = "utf-8-sig"
+    if prefix.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+        encoding = "utf-32"
+    elif prefix.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        encoding = "utf-16"
+    try:
+        text = codecs.getincrementaldecoder(encoding)().decode(prefix[:TEXT_BYTES], final=not truncated)
+    except UnicodeDecodeError as exc:
+        raise Unavailable("Not a supported image or Unicode text file.") from exc
+    if re.search(r"[\x00-\x08\x0b\x0e-\x1f\x7f-\x9f]", text):
+        raise Unavailable("This file contains binary data.")
+
+    view = Gtk.TextView(editable=False, monospace=True, left_margin=16, right_margin=16,
+                        top_margin=12, bottom_margin=12, wrap_mode=Gtk.WrapMode.NONE)
+    view.get_accessible().set_name("Read-only text preview")
+    view.get_buffer().set_text(text)
+    scroll = Gtk.ScrolledWindow()
+    scroll.add(view)
+    return scroll, ("Text · First 64 KiB only" if truncated else "Text" if text else "Empty file")
+
+
+def apply_palette():
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    palette = state / "waypaper/appearance/waybar.css"
+    css = b"""
+    window.quick-look, .quick-look textview text { background-color: @base; color: @text; }
+    .quick-look headerbar { background: @surface; color: @text; }
+    .quick-look .subtitle { color: @muted; }
+    .quick-look textview text selection { background-color: @accent; color: @on_accent; }
+    """
+    provider = Gtk.CssProvider()
+    try:
+        provider.load_from_data(palette.read_bytes() + css)
+    except (OSError, GLib.Error):
+        return  # GTK's native theme also works without the generated palette.
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider,
+                                             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit("Usage: preview LOCAL_FILE_OR_URI")
+    window = Gtk.Window(title="Quick Look")
+    window.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+    window.get_style_context().add_class("quick-look")
+    display = window.get_display()
+    monitor = display.get_primary_monitor() or display.get_monitor(0)
+    workarea = monitor.get_workarea()
+    window.set_default_size(min(1100, workarea.width * 4 // 5), min(800, workarea.height * 4 // 5))
+    header = Gtk.HeaderBar(title="Quick Look", show_close_button=True)
+    window.set_titlebar(header)
+    try:
+        path = local_path(sys.argv[1])
+        header.set_title(os.fsencode(path.name).decode("utf-8", "replace") or "Quick Look")
+        with open_local(path) as source:
+            fmt = image_format(source.peek(18))
+            if fmt:
+                content, subtitle = image_preview(source, fmt)
+            else:
+                content, subtitle = text_preview(source.read(TEXT_BYTES + 1))
+    except (Unavailable, OSError, ValueError) as exc:
+        content = Gtk.Label(label=exc.strerror if isinstance(exc, OSError) else str(exc), wrap=True)
+        content.set_margin_start(16)
+        content.set_margin_end(16)
+        subtitle = "Preview unavailable"
+    header.set_subtitle(subtitle)
+    window.add(content)
+    apply_palette()
+
+    def key_pressed(widget, event):
+        if event.keyval == Gdk.KEY_Escape:
+            widget.destroy()
+            return True
+        return False
+
+    window.connect("key-press-event", key_pressed)
+    window.connect("destroy", Gtk.main_quit)
+    window.show_all()
+    if isinstance(content, Gtk.ScrolledWindow):
+        content.get_child().grab_focus()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

@@ -154,7 +154,7 @@ The pre-change Ghostty, Hyprland, Waybar, Fuzzel, Fish, Thunar action, and READM
 The desktop configuration uses installed applications, not the Omarchy installer or its shell:
 
 ```bash
-sudo pacman -S --needed waybar playerctl python-gobject fuzzel mako libnotify brightnessctl wireplumber awww blueman cliphist hypridle hyprlock hyprsunset hyprpicker
+sudo pacman -S --needed waybar playerctl python-gobject gtk-layer-shell python-pillow grim slurp wl-clipboard fuzzel mako libnotify brightnessctl wireplumber awww blueman cliphist hypridle hyprlock hyprsunset hyprpicker
 mkdir -p "$HOME/.local/share/applications"
 "$DOTFILES/.config/waypaper/sync-appearance" --init
 ln -s "$DOTFILES/.config/waypaper/desktop-theme.desktop" "$HOME/.local/share/applications/"
@@ -194,6 +194,7 @@ Bind `SUPER + ALT + M` to `python3 -B ~/.config/waybar/now-playing.py` in the ma
 | Super+Ctrl+L | Lock the session |
 | Super+Ctrl+N | Toggle night light |
 | Super+Ctrl+P | Preview screen effects; Enter keeps, Escape cancels |
+| Print | Select a screen region; copy or reveal the saved PNG from its preview |
 | Super+Print | Pick a colour and copy its hex code |
 | Alt+C / Alt+V | Copy / paste; terminal-aware in Ghostty and Kitty |
 | Super+F | Toggle fullscreen |
@@ -205,6 +206,8 @@ Bind `SUPER + ALT + M` to `python3 -B ~/.config/waybar/now-playing.py` in the ma
 | Super+Shift+1–9 | Move the focused window to a desktop |
 | Super+H | Switch to normal workspace H, hidden from Waybar |
 | Super+Shift+H | Move the focused window to H and follow it |
+
+Link `$DOTFILES/.config/hypr/screenshot-preview` into `~/.config/hypr/` and bind `Print` to `~/.config/hypr/screenshot-preview/capture`. Escape cancels region selection without saving. Each capture gets its own private PNG in the XDG Pictures directory (normally `~/Pictures`). A six-second thumbnail offers **Copy** (PNG image data) and **Open in Thunar** (selects the saved file). Ignoring the preview keeps the file and leaves focus and the clipboard alone.
 
 H uses the same window controls as numbered workspaces; it is not a special-workspace overlay. Waybar excludes only its button with `"ignore-workspaces": ["^H$"]`. The former `special:minimized` bindings are removed.
 
@@ -253,6 +256,25 @@ xfconf-query -c thunar -p /last-menubar-visible -n -t bool -s false
 The machine-local `~/.config/gtk-3.0/settings.ini` sets `gtk-application-prefer-dark-theme=true` under `[Settings]`, selecting GTK 3's built-in Adwaita dark variant without an additional theme package. GTK's `prefer-dark` color-scheme setting alone does not select that GTK 3 variant. Papirus-Dark is already installed. Blueman and Waypaper inherit these settings rather than using per-command theme overrides.
 
 Thunar defaults to detailed list view with the bottom status bar hidden. Icon view retains its 150% zoom. Local files use Tumbler previews when their format is supported; remote folders do not request thumbnails. The menu bar stays hidden; Ctrl+M restores it. Home, Desktop, Recent and Trash remain in the sidebar, with Downloads and Pictures bookmarked in the machine-local `~/.config/gtk-3.0/bookmarks`. The auto-hidden panel, wallpaper controls and Ghostty artwork are unchanged.
+
+**Quick Look.** In the file list, select one local file and press Space for a read-only image or text preview; Escape returns to the same row. Text entry and existing folder actions keep their shortcuts. Link `$DOTFILES/.config/Thunar/quick-look` into `~/.config/Thunar/`. To reproduce the machine-local action, add this inside the existing `<actions>` in `~/.config/Thunar/uca.xml`, preserving other entries:
+
+```xml
+<action>
+  <icon>document-preview</icon>
+  <name>Quick Look</name>
+  <unique-id>quick-look</unique-id>
+  <command>exec "$HOME/.config/Thunar/quick-look/preview" %u</command>
+  <description>Preview the selected file without opening it</description>
+  <range>1-1</range>
+  <patterns>*</patterns>
+  <audio-files/><image-files/><other-files/><text-files/><video-files/>
+</action>
+```
+
+Add `(gtk_accel_path "<Actions>/ThunarActions/uca-action-quick-look" "space")` to `~/.config/Thunar/accels.scm` with Thunar stopped. `%u` is a single, already shell-quoted URI; do not quote it again. Use a fresh Thunar process after installation. `Super+Space` still opens the application launcher.
+
+For the centered floating preview on Hyprland, use `hl.window_rule({ match = { class = "^thunar-quick-look$" }, float = true, center = true })`. Quick Look reads up to 64 KiB of Unicode text or the first frame of a supported raster image (up to 24 MiB and 16 megapixels). It does not execute files, fetch remote URIs, or follow symbolic links.
 
 **Thunar and Desktop Theme.** `sync-appearance` renders `thunar.css.in` to `~/.local/state/waypaper/appearance/thunar.css` for Wallpaper, Nord, Gruvbox Dark, and Catppuccin Mocha. Thunar's browsing area uses the theme base at 86% opacity; the sidebar and toolbar use its surface color at 92%. Only their backgrounds are translucent: filenames, icons, thumbnails, and selection highlights are not faded. The keyboard-focus outline and active-tab underline use the theme accent. Papirus-Dark, other GTK applications, and file dialogs keep their own styles.
 
