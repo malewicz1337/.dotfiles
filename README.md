@@ -242,16 +242,17 @@ xdg-mime default thunar.desktop inode/directory
 gsettings set org.gnome.desktop.interface gtk-theme Adwaita
 gsettings set org.gnome.desktop.interface icon-theme Papirus-Dark
 gsettings set org.gnome.desktop.interface color-scheme prefer-dark
-xfconf-query -c thunar -p /default-view -n -t string -s ThunarIconView
-xfconf-query -c thunar -p /last-view -n -t string -s ThunarIconView
+xfconf-query -c thunar -p /default-view -n -t string -s ThunarDetailsView
+xfconf-query -c thunar -p /last-view -n -t string -s ThunarDetailsView
 xfconf-query -c thunar -p /last-icon-view-zoom-level -n -t string -s THUNAR_ZOOM_LEVEL_150_PERCENT
+xfconf-query -c thunar -p /last-statusbar-visible -n -t bool -s false
 xfconf-query -c thunar -p /misc-thumbnail-mode -n -t string -s THUNAR_THUMBNAIL_MODE_ONLY_LOCAL
 xfconf-query -c thunar -p /last-menubar-visible -n -t bool -s false
 ```
 
 The machine-local `~/.config/gtk-3.0/settings.ini` sets `gtk-application-prefer-dark-theme=true` under `[Settings]`, selecting GTK 3's built-in Adwaita dark variant without an additional theme package. GTK's `prefer-dark` color-scheme setting alone does not select that GTK 3 variant. Papirus-Dark is already installed. Blueman and Waypaper inherit these settings rather than using per-command theme overrides.
 
-Thunar defaults to a spaced icon grid at 150% zoom. Local files use Tumbler previews when their format is supported; remote folders do not request thumbnails. The menu bar stays hidden; Ctrl+M restores it. Home, Desktop, Recent and Trash remain in the sidebar, with Downloads and Pictures bookmarked in the machine-local `~/.config/gtk-3.0/bookmarks`. The auto-hidden panel, wallpaper controls and Ghostty artwork are unchanged.
+Thunar defaults to detailed list view with the bottom status bar hidden. Icon view retains its 150% zoom. Local files use Tumbler previews when their format is supported; remote folders do not request thumbnails. The menu bar stays hidden; Ctrl+M restores it. Home, Desktop, Recent and Trash remain in the sidebar, with Downloads and Pictures bookmarked in the machine-local `~/.config/gtk-3.0/bookmarks`. The auto-hidden panel, wallpaper controls and Ghostty artwork are unchanged.
 
 **Thunar and Desktop Theme.** `sync-appearance` renders `thunar.css.in` to `~/.local/state/waypaper/appearance/thunar.css` for Wallpaper, Nord, Gruvbox Dark, and Catppuccin Mocha. Thunar's browsing area uses the theme base at 86% opacity; the sidebar and toolbar use its surface color at 92%. Only their backgrounds are translucent: filenames, icons, thumbnails, and selection highlights are not faded. The keyboard-focus outline and active-tab underline use the theme accent. Papirus-Dark, other GTK applications, and file dialogs keep their own styles.
 
