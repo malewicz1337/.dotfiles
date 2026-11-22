@@ -1,28 +1,22 @@
-from pathlib import Path
-
 import gi
 
 gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
-gi.require_version("GtkLayerShell", "0.1")
-from gi.repository import Gdk, Gtk, GtkLayerShell, Pango
+from gi.repository import Gdk, Gtk, Pango
 
 from now_playing_art import Artwork
 from now_playing_player import Playback
+from status_popup import show_card
 
 
-class NowPlaying(Gtk.EventBox):
+class NowPlaying(Gtk.Box):
     def __init__(self):
-        super().__init__(visible_window=False, halign=Gtk.Align.END, valign=Gtk.Align.START)
-        self.set_margin_top(40)
-        self.set_margin_end(8)
-        self.connect("button-press-event", lambda *_: True)
-        row = Gtk.Box(spacing=12, name="now-playing-card")
-        self.add(row)
+        super().__init__(spacing=12, name="now-playing-card")
+        self.get_style_context().add_class("status-card")
         self.cover = Gtk.Image()
-        row.add(self.cover)
+        self.add(self.cover)
         details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
-        row.add(details)
+        self.add(details)
         self.source = self.label(details, "media-source")
         self.title = self.label(details, "track-title")
         self.artist = self.label(details, "track-artist")
@@ -103,31 +97,8 @@ def toggle_card(app):
         window.destroy()
         return
 
-    window = Gtk.ApplicationWindow(application=app, title="Now Playing", name="now-playing-overlay")
-    window.set_visual(window.get_screen().get_rgba_visual())
-    style = Gtk.CssProvider()
-    style.load_from_path(str(Path(__file__).with_name("now-playing.css")))
-    Gtk.StyleContext.add_provider_for_screen(window.get_screen(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-    GtkLayerShell.init_for_window(window)
-    GtkLayerShell.set_namespace(window, "waybar-now-playing")
-    GtkLayerShell.set_layer(window, GtkLayerShell.Layer.OVERLAY)
-    GtkLayerShell.set_keyboard_mode(window, GtkLayerShell.KeyboardMode.EXCLUSIVE)
-    GtkLayerShell.set_exclusive_zone(window, -1)
-    # Leaving the output unspecified places the layer on Hyprland's focused monitor.
-    for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM, GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
-        GtkLayerShell.set_anchor(window, edge, True)
-
-    def dismiss(*_):
-        window.destroy()
-        return True
-
-    backdrop = Gtk.EventBox(visible_window=False)
-    backdrop.connect("button-press-event", dismiss)
-    window.connect("key-press-event", lambda _, event: event.keyval == Gdk.KEY_Escape and dismiss())
     card = NowPlaying()
-    backdrop.add(card)
-    window.add(backdrop)
-    window.show_all()
+    show_card(app, "Now Playing", "waybar-now-playing", "now-playing.css", card)
     card.start()
 
 

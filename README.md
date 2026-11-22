@@ -154,16 +154,21 @@ The pre-change Ghostty, Hyprland, Waybar, Fuzzel, Fish, Thunar action, and READM
 The desktop configuration uses installed applications, not the Omarchy installer or its shell:
 
 ```bash
-sudo pacman -S --needed waybar playerctl python-gobject gtk-layer-shell python-pillow grim slurp wl-clipboard fuzzel mako libnotify brightnessctl wireplumber awww blueman cliphist hypridle hyprlock hyprsunset hyprpicker
+sudo pacman -S --needed waybar playerctl python-gobject gtk-layer-shell python-pillow grim slurp wl-clipboard fuzzel mako libnotify brightnessctl wireplumber awww networkmanager nm-connection-editor bluez blueman cliphist hypridle hyprlock hyprsunset hyprpicker
 mkdir -p "$HOME/.local/share/applications"
 "$DOTFILES/.config/waypaper/sync-appearance" --init
 ln -s "$DOTFILES/.config/waypaper/desktop-theme.desktop" "$HOME/.local/share/applications/"
 ln -s "$DOTFILES/.config/waybar" "$HOME/.config/waybar"
+ln -s "$DOTFILES"/.config/waybar/waybar-{wifi,bluetooth}.desktop "$HOME/.local/share/applications/"
 ln -s "$DOTFILES/.config/fuzzel" "$HOME/.config/fuzzel"
 ln -s "$DOTFILES/.config/mako" "$HOME/.config/mako"
 ```
 
-Waybar uses three borderless floating panels: workspaces, CPU, and RAM on the left; the clock in the center; Wi-Fi, media, volume, battery, and tray on the right. CPU and RAM refresh every five seconds. The active workspace has a theme-accent underline; Fuzzel keeps its filled selection. The media title disappears after five minutes without playback and returns when playback resumes; the volume control stays visible. Click the title to play/pause or right-click for the next track. Click Wi-Fi to select a network with `nmtui connect` in Ghostty; it has no right-click action. The Bluetooth module is removed. From a terminal, run `nmtui connect` for Wi-Fi or `bluetoothctl` for the installed interactive Bluetooth CLI; the optional `bluetuith` TUI is available separately from the AUR. NetworkManager and the existing connection are unchanged. Ordinary Mako notifications are borderless; critical ones have an error-colored outline and remain visible until dismissed.
+Waybar uses three borderless floating panels: workspaces, CPU, and RAM on the left; the clock in the center; Wi-Fi, Bluetooth, media, volume, battery, and tray on the right. CPU and RAM refresh every five seconds. The active workspace has a theme-accent underline; Fuzzel keeps its filled selection. The media title disappears after five minutes without playback and returns when playback resumes; the volume control stays visible. Click the title to play/pause or right-click for the next track. Ordinary Mako notifications are borderless; critical ones have an error-colored outline and remain visible until dismissed.
+
+Click **Wi-Fi** to scan or switch networks. Saved networks connect directly; new personal networks ask for the password inline. New enterprise networks open NetworkManager's connection editor for identity and certificate settings. Click **Bluetooth** for power, discovery, pairing, and connecting or disconnecting a device. Confirm matching codes only after checking the other device. Dismissing the card cancels unanswered prompts and releases its discovery session; opening either card does not toggle its radio.
+
+The indicators remain clickable when off. For keyboard access, launch **Wi-Fi Networks** or **Bluetooth Devices** from `Super+Space`. Tab between controls; Enter submits a password. Click the same indicator again, press Escape, or click outside to dismiss; click the other indicator to switch cards. Both use Now Playing's GTK layer-shell presentation and the generated desktop palette. NetworkManager owns saved Wi-Fi credentials and BlueZ owns pairing records. `Super+Ctrl+B` still opens the full Bluetooth Manager.
 
 The bar starts hidden and overlays windows without reserving screen space. In this machine's `~/.config/hypr/hyprland.lua`, a 100ms timer reveals the bar on entry into the top 2 logical pixels (`SIGUSR1`) and hides it when the pointer leaves the surface height (`SIGUSR2`). The panel margins are inside the layer so the top edge remains reachable. The `invisible` mode disables input and lets CSS fade the panels out over 200ms. Keep the machine-local hover behavior with `start_hidden`; restart `waybar.service` to apply configuration changes, since `SIGUSR2` is assigned to hide.
 
@@ -227,7 +232,7 @@ H uses the same window controls as numbered workspaces; it is not a special-work
 
 For two half-screen terminals, press Super+T, then Super+Enter to open another Ghostty window on the same desktop. A lone tiled window fills the usable desktop; that is not fullscreen. Ghostty's client-side maximize requests are suppressed so Hyprland owns tiling. Use Super+M to maximize and Super+F for fullscreen.
 
-Bluetooth Manager opens in a centered 800×480 window with the installed Adwaita dark theme. `blueman-applet` starts with Hyprland and handles pairing requests in the background. Its tray icon is disabled through the machine-local setting `gsettings set org.blueman.general plugin-list "['!StatusIcon']"`; the authentication agent remains loaded. Preserve any existing plugin preferences when applying this setting elsewhere. The Bluetooth manager and agent were exercised; pairing with a physical device was not performed.
+Bluetooth Manager opens in a centered 800×480 window with the installed Adwaita dark theme. `blueman-applet` starts with Hyprland and remains the agent for incoming pairing requests. Waybar hides only the `blueman` tray icon so it does not duplicate the Bluetooth indicator; no change to Blueman's plugin preferences is required.
 
 To connect a device, open the manager with Super+Ctrl+B. Enable Bluetooth if its switch is off, put the device into pairing mode, and click Search. Select the device, choose Pair from its context menu, confirm matching codes if prompted, then choose Connect. Trust the device only if you want to authorize future connections.
 

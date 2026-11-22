@@ -1,0 +1,69 @@
+@import "status-card.css";
+
+#connectivity-card {
+    min-width: 300px;
+}
+
+#connectivity-card button {
+    font-weight: normal;
+    text-shadow: none;
+    -gtk-icon-shadow: none;
+}
+
+#connectivity-card .card-title {
+    font-size: 17px;
+    font-weight: bold;
+}
+
+#connectivity-card .secondary {
+    color: @muted;
+}
+
+#connectivity-card .device-row {
+    padding: 5px 8px;
+}
+
+#connectivity-card .device-row:disabled {
+    opacity: 1;
+}
+
+#connectivity-card .active-device .device-row image,
+#connectivity-card .text-action {
+    color: @accent;
+}
+
+#connectivity-card .inline-prompt {
+    margin: 2px 4px 6px 32px;
+}
+
+#connectivity-card .inline-prompt button,
+#connectivity-card .text-action {
+    padding: 0 8px;
+}
+
+#connectivity-card entry {
+    min-height: 32px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 6px;
+    color: @text;
+    caret-color: @accent;
+    background: @surface;
+    box-shadow: none;
+}
+
+#connectivity-card switch {
+    background: @surface;
+    border: none;
+    box-shadow: none;
+}
+
+#connectivity-card switch slider {
+    background: @muted;
+    border: none;
+    box-shadow: none;
+}
+
+#connectivity-card switch:checked slider {
+    background: @accent;
+}

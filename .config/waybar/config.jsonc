@@ -20,7 +20,7 @@
     "spacing": 0,
     "modules-left": ["hyprland/workspaces", "cpu", "memory"],
     "modules-center": ["clock"],
-    "modules-right": ["network", "custom/media", "pulseaudio", "battery", "tray"],
+    "modules-right": ["network", "bluetooth", "custom/media", "pulseaudio", "battery", "tray"],
     "hyprland/workspaces": {
         "format": "{name}",
         "on-click": "activate",
@@ -59,10 +59,20 @@
         "format-linked": " …",
         "format-disconnected": "󰖪 Offline",
         "format-disabled": "󰖪 Off",
-        "tooltip-format-wifi": "{essid}\n{ipaddr}\nClick to connect",
-        "tooltip-format-disconnected": "Click to connect to Wi-Fi",
-        "tooltip-format-disabled": "Wi-Fi is disabled",
-        "on-click": "ghostty --title=Wi-Fi -e nmtui connect"
+        "tooltip-format-wifi": "{essid}\n{ipaddr}",
+        "tooltip-format-disconnected": "Wi-Fi disconnected",
+        "tooltip-format-disabled": "Wi-Fi off",
+        "on-click": "python3 -B ~/.config/waybar/connectivity.py wifi"
+    },
+    "bluetooth": {
+        "format": "",
+        "format-connected": " {num_connections}",
+        "format-disabled": "󰂲",
+        "format-off": "󰂲",
+        "format-no-controller": "󰂲",
+        "tooltip-format": "Bluetooth: {status}",
+        "tooltip-format-connected": "Bluetooth: {num_connections} connected",
+        "on-click": "python3 -B ~/.config/waybar/connectivity.py bluetooth"
     },
     "pulseaudio": {
         "format": " {volume}%",
@@ -80,6 +90,7 @@
     },
     "tray": {
         "icon-size": 14,
+        "icons": { "blueman": false },
         "spacing": 6
     }
 }

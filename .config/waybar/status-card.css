@@ -1,0 +1,39 @@
+@import "wallpaper-palette/waybar.css";
+
+window#status-overlay {
+    background: transparent;
+    box-shadow: none;
+}
+
+.status-card {
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: @base;
+    color: @text;
+    font-family: "MonaspiceNe Nerd Font Mono", monospace;
+    font-size: 13px;
+}
+
+.status-card button {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    box-shadow: none;
+    color: @text;
+}
+
+.status-card button:hover {
+    background: @surface;
+}
+
+.status-card button:focus, .status-card switch:focus, .status-card entry:focus {
+    outline: 1px solid currentColor;
+    outline-offset: -2px;
+}
+
+.status-card button:disabled, .status-card switch:disabled {
+    opacity: 0.45;
+}

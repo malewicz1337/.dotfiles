@@ -73,18 +73,24 @@ button:hover {
 #clock,
 #custom-media,
 #network,
+#bluetooth,
 #pulseaudio,
 #battery,
 #tray {
     padding: 0 6px;
 }
 
+#bluetooth.connected,
+#network.wifi,
 #custom-media {
     color: @accent;
 }
 
 #network.disconnected,
 #network.disabled,
+#bluetooth.disabled,
+#bluetooth.off,
+#bluetooth.no-controller,
 #custom-media.paused,
 #custom-media.stopped,
 #pulseaudio.muted {

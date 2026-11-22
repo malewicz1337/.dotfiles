@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Wi-Fi Networks
+Comment=Join a wireless network from Waybar
+Exec=sh -c "exec python3 -B ~/.config/waybar/connectivity.py wifi"
+Icon=network-wireless
+Categories=Settings;HardwareSettings;
+Terminal=false
