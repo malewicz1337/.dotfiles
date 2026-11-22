@@ -168,7 +168,7 @@ Waybar uses three borderless floating panels: workspaces, CPU, and RAM on the le
 
 Click **Wi-Fi** to scan or switch networks. Saved networks connect directly; new personal networks ask for the password inline. New enterprise networks open NetworkManager's connection editor for identity and certificate settings. Click **Bluetooth** for power, discovery, pairing, and connecting or disconnecting a device. Confirm matching codes only after checking the other device. Dismissing the card cancels unanswered prompts and releases its discovery session; opening either card does not toggle its radio.
 
-The indicators remain clickable when off. For keyboard access, launch **Wi-Fi Networks** or **Bluetooth Devices** from `Super+Space`. Tab between controls; Enter submits a password. Click the same indicator again, press Escape, or click outside to dismiss; click the other indicator to switch cards. Both use Now Playing's GTK layer-shell presentation and the generated desktop palette. NetworkManager owns saved Wi-Fi credentials and BlueZ owns pairing records. `Super+Ctrl+B` still opens the full Bluetooth Manager.
+The indicators remain clickable when off. For keyboard access, launch **Wi-Fi Networks** or **Bluetooth Devices** from `Super+Space`. Tab between controls; Enter submits a password. Click the same indicator again, press Escape, or click outside to dismiss; click the other indicator to switch cards. Both use Now Playing's GTK layer-shell presentation and the generated desktop palette. NetworkManager owns saved Wi-Fi credentials and BlueZ owns pairing records.
 
 The bar starts hidden and overlays windows without reserving screen space. In this machine's `~/.config/hypr/hyprland.lua`, a 100ms timer reveals the bar on entry into the top 2 logical pixels (`SIGUSR1`) and hides it when the pointer leaves the surface height (`SIGUSR2`). The panel margins are inside the layer so the top edge remains reachable. The `invisible` mode disables input and lets CSS fade the panels out over 200ms. Keep the machine-local hover behavior with `start_hidden`; restart `waybar.service` to apply configuration changes, since `SIGUSR2` is assigned to hide.
 
@@ -204,7 +204,6 @@ Bind `SUPER + ALT + M` to `python3 -B ~/.config/waybar/now-playing.py` in the ma
 | --- | --- |
 | Super+Space | Launch apps with `fuzzel --config="$HOME/.config/fuzzel/apps.ini"`; browse immediately or type to filter |
 | Super+Space → Desktop Theme | Choose Wallpaper, Nord, Gruvbox Dark, or Catppuccin Mocha |
-| Super+Ctrl+B | Open Bluetooth Manager |
 | Super+Ctrl+W | Open the wallpaper carousel |
 | Super+Ctrl+Enter | Open native Bash in Ghostty with the full-size Arch logo, live system info, and the stock Arch prompt |
 | Super+Ctrl+M | Open Matrix Rain in a borderless Ghostty window; `q` exits |
@@ -234,7 +233,7 @@ For two half-screen terminals, press Super+T, then Super+Enter to open another G
 
 Bluetooth Manager opens in a centered 800×480 window with the installed Adwaita dark theme. `blueman-applet` starts with Hyprland and remains the agent for incoming pairing requests. Waybar hides only the `blueman` tray icon so it does not duplicate the Bluetooth indicator; no change to Blueman's plugin preferences is required.
 
-To connect a device, open the manager with Super+Ctrl+B. Enable Bluetooth if its switch is off, put the device into pairing mode, and click Search. Select the device, choose Pair from its context menu, confirm matching codes if prompted, then choose Connect. Trust the device only if you want to authorize future connections.
+To connect a device using the full manager, run `blueman-manager`. Enable Bluetooth if its switch is off, put the device into pairing mode, and click Search. Select the device, choose Pair from its context menu, confirm matching codes if prompted, then choose Connect. Trust the device only if you want to authorize future connections.
 
 ### Clipboard, locking, and night light
 
