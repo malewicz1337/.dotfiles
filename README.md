@@ -192,7 +192,9 @@ weather: false
 ```
 ````
 
-On this machine, `~/.config/hypr/hyprland.lua` uses `gaps_in = 1`, `gaps_out = 0`, `border_size = 0`, `rounding = 6`, disabled blur/shadows, and active/inactive opacity `1.0`. Inner gaps contribute on both adjoining edges. Existing animations, monitor scale, pointer sensitivity, scroll direction, and keybindings are preserved. This machine-local file is not installed by the repository links.
+On this machine, `~/.config/hypr/hyprland.lua` uses `gaps_in = 1`, `gaps_out = 0`, `border_size = 0`, `rounding = 6`, disabled blur/shadows, and active/inactive opacity `1.0`. Inner gaps contribute on both adjoining edges. This machine-local file is not installed by the repository links.
+
+Windows, including Ghostty, slide in from the bottom over 200ms and shrink toward 94% on close over 120ms. Native modals and the GTK portal file chooser scale between 88% and full size in place instead. Both use a 120ms fade; workspace and layer animations are unchanged.
 
 Mouse and touchpad `scroll_factor` are each `0.25`, down from `1.0`; terminal-specific scroll multipliers remain unchanged to avoid compounding the reduction. Hyprland sets `HYPRCURSOR_SIZE` and `XCURSOR_SIZE` to `16`, down from `24`, without changing the default cursor theme. GTK's corresponding setting is `gsettings set org.gnome.desktop.interface cursor-size 16`. Apply the compositor pointer immediately with `hyprctl setcursor default 16`; already-running applications may need reopening to inherit cursor environment changes.
 
