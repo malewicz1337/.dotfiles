@@ -167,7 +167,21 @@ Waybar uses three borderless floating panels: workspaces, CPU, and RAM on the le
 
 The bar starts hidden and overlays windows without reserving screen space. In this machine's `~/.config/hypr/hyprland.lua`, a 100ms timer reveals the bar on entry into the top 2 logical pixels (`SIGUSR1`) and hides it when the pointer leaves the surface height (`SIGUSR2`). The panel margins are inside the layer so the top edge remains reachable. The `invisible` mode disables input and lets CSS fade the panels out over 200ms. Keep the machine-local hover behavior with `start_hidden`; restart `waybar.service` to apply configuration changes, since `SIGUSR2` is assigned to hide.
 
-Click the clock for a date-only month calendar (requires `python-gobject`, `gtk3`, and `gtk-layer-shell`). Browse with the month arrows, or use the arrow keys on a date. **Today** returns to the current date. Escape, another clock click, or a click outside dismisses the calendar without activating the window underneath.
+Click the clock to browse the month. Arrow keys, month arrows, and **Today** move the selection without creating notes. Click a date or press **Enter** on it to open its Obsidian planner; Escape, the clock, or the backdrop dismisses the picker. Each day links to the week planner and leaves space for notes below the schedule. Reopening a day preserves your writing.
+
+**Local planner setup:** Install `obsidian`, open `~/Documents/Obsidian Vault` as a vault, and enable the community plugin [Full Calendar Remastered](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/releases/tag/0.13.7) (tested version: `0.13.7`). Create `Calendar/Days/` and `Calendar/Events/` at the vault root, alongside—not inside—`git-vault/`. In the plugin settings add a **Full Note** calendar named **Personal** backed by `Calendar/Events/` and use it for new events. Do not select the *Daily Note* calendar type: it does not support repeating events. No Google account or remote calendar is needed.
+
+In the plugin settings enable **Live Preview** for embedded calendars. Link `.config/obsidian/snippets/calendar-time-grid.css` from this checkout into the vault's `.obsidian/snippets/` and enable **calendar-time-grid** under **Appearance → CSS snippets**. This keeps the hourly rows visible in the embedded day and week grids.
+
+Create `Calendar/Planner.md` with the following week view. Waybar opens `Calendar/Days/YYYY-MM-DD.md` through the `obsidian://` handler, creating it with a date-specific view on first activation. Day and week views both use the same event notes; edit a series or move one occurrence in Obsidian. The regular journal and its template are separate.
+
+````markdown
+```fc-calendar
+view: timeGridWeek
+defaultDate: today
+weather: false
+```
+````
 
 On this machine, `~/.config/hypr/hyprland.lua` uses `gaps_in = 1`, `gaps_out = 0`, `border_size = 0`, `rounding = 6`, disabled blur/shadows, and active/inactive opacity `1.0`. Inner gaps contribute on both adjoining edges. Existing animations, monitor scale, pointer sensitivity, scroll direction, and keybindings are preserved. This machine-local file is not installed by the repository links.
 

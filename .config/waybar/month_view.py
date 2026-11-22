@@ -18,11 +18,12 @@ _LAST_ORDINAL = date.max.toordinal()
 
 
 class MonthView(Gtk.Box):
-    def __init__(self):
+    def __init__(self, open_day):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.set_name("month-view")
         self.set_size_request(334, -1)
         self._selected = date.today()
+        self._open_day = open_day
 
         header = Gtk.Box()
         self.pack_start(header, False, False, 0)
@@ -89,8 +90,12 @@ class MonthView(Gtk.Box):
 
     def _click_day(self, button, index):
         self._select(date.fromordinal(self._start + index))
+        self._open_day(self._selected)
 
     def _key_day(self, button, event):
+        if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            button.clicked()
+            return True
         step = _DAY_STEPS.get(event.keyval)
         if step is None:
             return False

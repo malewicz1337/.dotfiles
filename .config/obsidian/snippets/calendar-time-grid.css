@@ -1,0 +1,4 @@
+/* Full Calendar Remastered 0.13.7 resets embedded table cells to height: auto. */
+.block-language-fc-calendar .fc-timegrid .fc-scrollgrid-section-liquid > td {
+    height: 100%;
+}

@@ -1,13 +1,37 @@
 from pathlib import Path
+from urllib.parse import quote, urlencode
 
 import gi
 
 gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
 gi.require_version("GtkLayerShell", "0.1")
-from gi.repository import Gdk, Gtk, GtkLayerShell
+from gi.repository import Gdk, Gio, GLib, Gtk, GtkLayerShell
 
 from month_view import MonthView
+
+
+def day_uri(day):
+    iso = day.isoformat()
+    vault = Path.home() / "Documents" / "Obsidian Vault"
+    days = vault / "Calendar" / "Days"
+    if not days.is_dir():
+        raise FileNotFoundError(f"Restore the planner folder: {days}")
+    note = days / f"{iso}.md"
+    params = {"vault": vault.name, "file": str(note.relative_to(vault))}
+    if note.is_file():
+        action = "open"
+    elif note.exists():
+        raise OSError(f"Move the non-note item at {note}")
+    else:
+        # Let Obsidian create and open the note without racing its file index.
+        action = "new"
+        params["content"] = (
+            "[[Calendar/Planner|Week planner]]\n\n"
+            f'```fc-calendar\nview: timeGridDay\ndefaultDate: "{iso}"\nweather: false\n```\n\n'
+            "## Notes\n"
+        )
+    return f"obsidian://{action}?{urlencode(params, quote_via=quote)}"
 
 
 def toggle(app):
@@ -46,7 +70,26 @@ def toggle(app):
     panel.set_margin_top(40)
     panel.connect("button-press-event", lambda *_: True)
     backdrop.add(panel)
-    view = MonthView()
+
+    def open_day(day):
+        try:
+            # Dispatch before destroying the layer surface; GTK's parent-window export is async.
+            context = window.get_display().get_app_launch_context()
+            context.set_timestamp(Gtk.get_current_event_time())
+            Gio.AppInfo.launch_default_for_uri(day_uri(day), context)
+        except OSError as exc:
+            error.set_text(str(exc))
+        except GLib.Error as exc:
+            error.set_text(f"Check the Obsidian URI handler: {exc.message}")
+        else:
+            window.destroy()
+            return
+        error.show()
+
+    view = MonthView(open_day)
+    error = Gtk.Label(wrap=True, max_width_chars=40, xalign=0)
+    error.set_no_show_all(True)
+    view.pack_end(error, False, False, 0)
     panel.add(view)
 
     def on_key_press(_, event):
