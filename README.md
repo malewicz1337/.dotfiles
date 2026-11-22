@@ -208,7 +208,7 @@ Bind `SUPER + ALT + M` to `python3 -B ~/.config/waybar/now-playing.py` in the ma
 
 | Shortcut | Action |
 | --- | --- |
-| Super+Space | Launch apps with `fuzzel --config="$HOME/.config/fuzzel/apps.ini"`; browse immediately or type to filter |
+| Super+Space | Launch apps with the larger icons and text in `~/.config/fuzzel/apps.ini`; browse immediately or type to filter |
 | Super+Space → Desktop Theme | Choose Wallpaper, Nord, Gruvbox Dark, or Catppuccin Mocha |
 | Super+Ctrl+W | Open the wallpaper carousel |
 | Super+Ctrl+Enter | Open native Bash in Ghostty with the full-size Arch logo, live system info, and the stock Arch prompt |
