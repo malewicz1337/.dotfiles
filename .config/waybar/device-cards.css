@@ -1,25 +1,33 @@
 @import "status-card.css";
 
-#connectivity-card {
+.status-card {
     min-width: 300px;
 }
 
-#connectivity-card button {
+.status-card button {
     font-weight: normal;
     text-shadow: none;
     -gtk-icon-shadow: none;
 }
 
-#connectivity-card .card-title {
+.status-card .card-title {
     font-size: 17px;
     font-weight: bold;
 }
 
-#connectivity-card .secondary {
+.status-card .secondary, .status-card .section-label {
     color: @muted;
 }
 
-#connectivity-card .device-row {
+.status-card .section-label {
+    font-weight: bold;
+}
+
+.status-card .selected-device {
+    color: @accent;
+}
+
+.status-card .route-row, #connectivity-card .device-row {
     padding: 5px 8px;
 }
 

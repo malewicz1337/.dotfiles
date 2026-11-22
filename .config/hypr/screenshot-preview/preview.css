@@ -17,7 +17,8 @@ window#screenshot-preview {
     font-weight: bold;
 }
 
-#screenshot-card button {
+#screenshot-card button,
+#screenshot-editor button {
     min-height: 32px;
     padding: 0 10px;
     border: none;
@@ -28,7 +29,25 @@ window#screenshot-preview {
     color: @text;
 }
 
-#screenshot-card button:hover {
+#screenshot-card button:hover,
+#screenshot-editor button:hover {
     background: @accent;
     color: @on_accent;
+}
+
+#screenshot-editor {
+    background: @base;
+    color: @text;
+    font-family: "MonaspiceNe Nerd Font Mono", monospace;
+    font-size: 13px;
+}
+
+#screenshot-editor button:checked,
+#screenshot-editor button.suggested-action {
+    background: @accent;
+    color: @on_accent;
+}
+
+#screenshot-editor drawingarea {
+    background: @surface;
 }

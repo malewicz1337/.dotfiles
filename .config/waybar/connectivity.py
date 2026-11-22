@@ -1,11 +1,7 @@
-import sys
-
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gio, Gtk, Pango
-
-from status_popup import show_card
+from gi.repository import Gtk, Pango
 
 
 def label(style, wrap=False):
@@ -187,30 +183,12 @@ class Card(Gtk.Box):
         self.get_toplevel().destroy()
 
 
-def select_card(app, command):
-    args = command.get_arguments()[1:]
-    if len(args) != 1 or args[0] not in ("wifi", "bluetooth"):
-        return 2
-    kind = args[0]
-    title = "Wi-Fi" if kind == "wifi" else "Bluetooth"
-    window = app.get_active_window()
-    if window:
-        same = window.get_title() == title
-        window.destroy()
-        if same:
-            return 0
+def radio_card(kind):
     if kind == "wifi":
         from wifi_card import Wifi as Controller
     else:
         from bluetooth_card import Bluetooth as Controller
     card = Card(kind)
-    window = show_card(app, title, "waybar-connectivity", "connectivity.css", card, bar_height=36)
     controller = Controller(card)
-    window.connect("destroy", lambda _: controller.close())
-    return 0
-
-
-if __name__ == "__main__":
-    app = Gtk.Application(application_id="local.waybar.Connectivity", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
-    app.connect("command-line", select_card)
-    raise SystemExit(app.run(sys.argv))
+    card.connect("destroy", lambda _: controller.close())
+    return card

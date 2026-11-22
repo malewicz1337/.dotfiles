@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Audio Routing
+Comment=Choose playback and microphone devices
+Exec=sh -c "exec python3 -B ~/.config/waybar/status_popup.py audio"
+Icon=audio-card
+Categories=Settings;HardwareSettings;
+Terminal=false

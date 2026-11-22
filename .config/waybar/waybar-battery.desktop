@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Battery Details
+Comment=View charge, remaining time and battery health
+Exec=sh -c "exec python3 -B ~/.config/waybar/status_popup.py battery"
+Icon=battery
+Categories=Settings;HardwareSettings;
+Terminal=false

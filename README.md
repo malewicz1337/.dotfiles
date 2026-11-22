@@ -154,12 +154,12 @@ The pre-change Ghostty, Hyprland, Waybar, Fuzzel, Fish, Thunar action, and READM
 The desktop configuration uses installed applications, not the Omarchy installer or its shell:
 
 ```bash
-sudo pacman -S --needed waybar playerctl python-gobject gtk-layer-shell python-pillow grim slurp wl-clipboard fuzzel mako libnotify brightnessctl wireplumber awww networkmanager nm-connection-editor bluez blueman cliphist hypridle hyprlock hyprsunset hyprpicker
+sudo pacman -S --needed waybar playerctl python-gobject gtk-layer-shell python-pillow python-cairo grim slurp wl-clipboard fuzzel mako libnotify brightnessctl wireplumber libpulse upower awww networkmanager nm-connection-editor bluez blueman cliphist hypridle hyprlock hyprsunset hyprpicker
 mkdir -p "$HOME/.local/share/applications"
 "$DOTFILES/.config/waypaper/sync-appearance" --init
 ln -s "$DOTFILES/.config/waypaper/desktop-theme.desktop" "$HOME/.local/share/applications/"
 ln -s "$DOTFILES/.config/waybar" "$HOME/.config/waybar"
-ln -s "$DOTFILES"/.config/waybar/waybar-{wifi,bluetooth}.desktop "$HOME/.local/share/applications/"
+ln -s "$DOTFILES"/.config/waybar/waybar-{wifi,bluetooth,audio,battery}.desktop "$HOME/.local/share/applications/"
 ln -s "$DOTFILES/.config/fuzzel" "$HOME/.config/fuzzel"
 ln -s "$DOTFILES/.config/mako" "$HOME/.config/mako"
 ```
@@ -169,6 +169,8 @@ Waybar uses three borderless floating panels: workspaces, CPU, and RAM on the le
 Click **Wi-Fi** to scan or switch networks. Saved networks connect directly; new personal networks ask for the password inline. New enterprise networks open NetworkManager's connection editor for identity and certificate settings. Click **Bluetooth** for power, discovery, pairing, and connecting or disconnecting a device. Confirm matching codes only after checking the other device. Dismissing the card cancels unanswered prompts and releases its discovery session; opening either card does not toggle its radio.
 
 The indicators remain clickable when off. For keyboard access, launch **Wi-Fi Networks** or **Bluetooth Devices** from `Super+Space`. Tab between controls; Enter submits a password. Click the same indicator again, press Escape, or click outside to dismiss; click the other indicator to switch cards. Both use Now Playing's GTK layer-shell presentation and the generated desktop palette. NetworkManager owns saved Wi-Fi credentials and BlueZ owns pairing records.
+
+Right-click the **volume** indicator to open **Audio Routing** and choose the default output or microphone, including available ports on the same device. WirePlumber decides which running streams follow the default; changing input can affect active recordings. Left-click still mutes and scrolling still adjusts volume. Click **battery** for charge, power state, watts, estimated time to full/empty, and battery health where UPower reports them. Both cards are also available in `Super+Space` as **Audio Routing** and **Battery Details**.
 
 The bar starts hidden and overlays windows without reserving screen space. In this machine's `~/.config/hypr/hyprland.lua`, a 100ms timer reveals the bar on entry into the top 2 logical pixels (`SIGUSR1`) and hides it when the pointer leaves the surface height (`SIGUSR2`). The panel margins are inside the layer so the top edge remains reachable. The `invisible` mode disables input and lets CSS fade the panels out over 200ms. Keep the machine-local hover behavior with `start_hidden`; restart `waybar.service` to apply configuration changes, since `SIGUSR2` is assigned to hide.
 
@@ -225,7 +227,7 @@ Bind `SUPER + ALT + M` to `python3 -B ~/.config/waybar/now-playing.py` in the ma
 | Super+H | Switch to normal workspace H, hidden from Waybar |
 | Super+Shift+H | Move the focused window to H and follow it |
 
-Link `$DOTFILES/.config/hypr/screenshot-preview` into `~/.config/hypr/` and bind `Print` to `~/.config/hypr/screenshot-preview/capture`. Escape cancels region selection without saving. Each capture gets its own private PNG in the XDG Pictures directory (normally `~/Pictures`). A six-second thumbnail offers **Copy** (PNG image data) and **Open in Thunar** (selects the saved file). Ignoring the preview keeps the file and leaves focus and the clipboard alone.
+Link `$DOTFILES/.config/hypr/screenshot-preview` into `~/.config/hypr/` and bind `Print` to `~/.config/hypr/screenshot-preview/capture`. Escape cancels region selection without saving. Each capture gets its own private PNG in the XDG Pictures directory (normally `~/Pictures`). The six-second preview offers **Copy**, **Annotate**, or **Open in Thunar**. In Annotate, select **Mask**, **Arrow**, or **Crop** and drag; **Ctrl+Z** undoes an edit. **Copy PNG** copies the flattened result, not the original. Escape or Cancel leaves the clipboard alone. The saved screenshot stays unmodified, including anything masked in the copy.
 
 H uses the same window controls as numbered workspaces; it is not a special-workspace overlay. Waybar excludes only its button with `"ignore-workspaces": ["^H$"]`. The former `special:minimized` bindings are removed.
 

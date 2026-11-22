@@ -62,7 +62,7 @@
         "tooltip-format-wifi": "{essid}\n{ipaddr}",
         "tooltip-format-disconnected": "Wi-Fi disconnected",
         "tooltip-format-disabled": "Wi-Fi off",
-        "on-click": "python3 -B ~/.config/waybar/connectivity.py wifi"
+        "on-click": "python3 -B ~/.config/waybar/status_popup.py wifi"
     },
     "bluetooth": {
         "format": "",
@@ -72,12 +72,13 @@
         "format-no-controller": "󰂲",
         "tooltip-format": "Bluetooth: {status}",
         "tooltip-format-connected": "Bluetooth: {num_connections} connected",
-        "on-click": "python3 -B ~/.config/waybar/connectivity.py bluetooth"
+        "on-click": "python3 -B ~/.config/waybar/status_popup.py bluetooth"
     },
     "pulseaudio": {
         "format": " {volume}%",
         "format-muted": "󰝟 Muted",
         "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+        "on-click-right": "python3 -B ~/.config/waybar/status_popup.py audio",
         "scroll-step": 5
     },
     "battery": {
@@ -86,6 +87,7 @@
         "format-icons": ["", "", "", "", ""],
         "format-charging": "󰂄 {capacity}%",
         "format-plugged": " {capacity}%",
+        "on-click": "python3 -B ~/.config/waybar/status_popup.py battery",
         "tooltip-format": "{timeTo}"
     },
     "tray": {

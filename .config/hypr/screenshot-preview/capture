@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -B
 import os
 from pathlib import Path
 import subprocess
@@ -70,7 +70,8 @@ class Capture(Gtk.Application):
         self.selecting = True
         self.hold()
         for previous in self.get_windows():
-            previous.destroy()
+            if previous.get_name() == "screenshot-preview":
+                previous.destroy()
         # Let the compositor unmap the previous thumbnail before slurp takes over.
         Gdk.Display.get_default().sync()
         threading.Thread(target=self.capture).start()
@@ -129,7 +130,14 @@ class Capture(Gtk.Application):
             else:
                 window.destroy()
 
-        for label, action in (("Copy", copy_png), ("Open in Thunar", reveal_file)):
+        def annotate(path):
+            from annotation import AnnotationWindow
+
+            editor = AnnotationWindow(self, path)
+            editor.show_all()
+            editor.present()
+
+        for label, action in (("Copy", copy_png), ("Annotate", annotate), ("Open in Thunar", reveal_file)):
             button = Gtk.Button(label=label)
             button.connect("clicked", activate, action)
             actions.pack_start(button, True, True, 0)

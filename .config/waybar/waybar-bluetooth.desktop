@@ -2,7 +2,7 @@
 Type=Application
 Name=Bluetooth Devices
 Comment=Pair and connect a Bluetooth device from Waybar
-Exec=sh -c "exec python3 -B ~/.config/waybar/connectivity.py bluetooth"
+Exec=sh -c "exec python3 -B ~/.config/waybar/status_popup.py bluetooth"
 Icon=bluetooth
 Categories=Settings;HardwareSettings;
 Terminal=false
