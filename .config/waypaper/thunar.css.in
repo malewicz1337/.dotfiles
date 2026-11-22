@@ -1,14 +1,25 @@
 window.thunar {
-  background: $base;
+  background: transparent;
   color: $text;
-  opacity: 1;
+}
+
+/* Paint each translucent surface once, not over an opaque parent. */
+window.thunar notebook,
+window.thunar notebook > stack,
+window.thunar .standard-view,
+window.thunar .sidebar {
+  background: transparent;
+}
+
+window.thunar .sidebar {
+  border: none;
+  box-shadow: none;
 }
 
 window.thunar toolbar,
-window.thunar .sidebar,
 window.thunar .sidebar treeview.view,
 window.thunar notebook > header {
-  background: $surface;
+  background: alpha($surface, 0.92);
   color: $text;
   border: none;
   box-shadow: none;
@@ -24,7 +35,7 @@ window.thunar .standard-view {
 }
 
 window.thunar .standard-view .view {
-  background: $base;
+  background: alpha($base, 0.86);
   color: $text;
 }
 
@@ -33,7 +44,7 @@ window.thunar .standard-view treeview.view {
 }
 
 window.thunar .split-view-inactive-pane .standard-view .view:not(:selected) {
-  background-color: mix($base, $surface, 0.5);
+  background-color: alpha(mix($base, $surface, 0.5), 0.86);
 }
 
 /* GtkTreeView draws cells itself; only the keyboard cursor gets this outline. */
