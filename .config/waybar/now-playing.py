@@ -6,6 +6,7 @@ from gi.repository import Gdk, Gtk, Pango
 
 from now_playing_art import Artwork
 from now_playing_player import Playback
+from now_playing_waveform import Waveform
 from status_popup import show_card
 
 
@@ -20,6 +21,8 @@ class NowPlaying(Gtk.Box):
         self.source = self.label(details, "media-source")
         self.title = self.label(details, "track-title")
         self.artist = self.label(details, "track-artist")
+        self.waveform = Waveform()
+        details.add(self.waveform)
         self.controls = Gtk.Box(spacing=4)
         details.add(self.controls)
         self.previous = self.button("Previous", "Previous track", "media-skip-backward-symbolic")
@@ -67,6 +70,7 @@ class NowPlaying(Gtk.Box):
         self.art_style.load_from_data(f"#play-pause {{ color: {accent}; }}".encode())
 
     def update(self, track):
+        self.waveform.set_playing(bool(track and track.playing))
         self.art_url = track.art_url if track else ""
         self.art.set(self.art_url, self.get_scale_factor())
         self.source.set_visible(bool(track))

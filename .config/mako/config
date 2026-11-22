@@ -6,6 +6,7 @@ padding=8
 border-size=0
 border-radius=0
 max-visible=3
+max-history=25
 default-timeout=5000
 include=~/.local/state/waypaper/appearance/mako.conf
 
@@ -25,3 +26,12 @@ format=%s
 text-alignment=center
 default-timeout=1200
 history=0
+
+[mode=do-not-disturb]
+invisible=1
+
+[mode=do-not-disturb urgency=critical]
+invisible=0
+
+[mode=do-not-disturb app-name=hardware-meter]
+invisible=0

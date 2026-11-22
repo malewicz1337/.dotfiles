@@ -51,6 +51,7 @@
     "clock": {
         "format": "{:%a %d %b  %I:%M %p}",
         "on-click": "python3 -B ~/.config/waybar/calendar-popup.py",
+        "on-click-right": "python3 -B ~/.config/waybar/status_popup.py notifications",
         "tooltip-format": "{:%A, %d %B %Y}"
     },
     "network": {

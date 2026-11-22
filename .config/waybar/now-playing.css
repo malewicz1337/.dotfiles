@@ -15,6 +15,7 @@
     margin-top: 4px;
 }
 
+#now-playing-card #track-waveform,
 #now-playing-card #play-pause {
     color: @accent;
 }

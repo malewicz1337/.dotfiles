@@ -159,12 +159,14 @@ mkdir -p "$HOME/.local/share/applications"
 "$DOTFILES/.config/waypaper/sync-appearance" --init
 ln -s "$DOTFILES/.config/waypaper/desktop-theme.desktop" "$HOME/.local/share/applications/"
 ln -s "$DOTFILES/.config/waybar" "$HOME/.config/waybar"
-ln -s "$DOTFILES"/.config/waybar/waybar-{wifi,bluetooth,audio,battery}.desktop "$HOME/.local/share/applications/"
+ln -s "$DOTFILES"/.config/waybar/waybar-{wifi,bluetooth,audio,battery,notifications}.desktop "$HOME/.local/share/applications/"
 ln -s "$DOTFILES/.config/fuzzel" "$HOME/.config/fuzzel"
 ln -s "$DOTFILES/.config/mako" "$HOME/.config/mako"
 ```
 
 Waybar uses three borderless floating panels: workspaces, CPU, and RAM on the left; the clock in the center; Wi-Fi, Bluetooth, media, volume, battery, and tray on the right. CPU and RAM refresh every five seconds. The active workspace has a theme-accent underline; Fuzzel keeps its filled selection. The media title disappears after five minutes without playback and returns when playback resumes; the volume control stays visible. Click the title to play/pause or right-click for the next track. Ordinary Mako notifications are borderless; critical ones have an error-colored outline and remain visible until dismissed.
+
+Right-click the clock, or choose **Notification Drawer** from `Super+Space`, for recent notifications grouped by app. The drawer reads Mako's active list and up to 25 history entries from memory; it writes no separate log. **Do Not Disturb** hides ordinary popups without clearing them. Critical notifications and hardware meters still appear; hardware meters never enter the drawer. Left-clicking the clock still opens the calendar.
 
 Click **Wi-Fi** to scan or switch networks. Saved networks connect directly; new personal networks ask for the password inline. New enterprise networks open NetworkManager's connection editor for identity and certificate settings. Click **Bluetooth** for power, discovery, pairing, and connecting or disconnecting a device. Confirm matching codes only after checking the other device. Dismissing the card cancels unanswered prompts and releases its discovery session; opening either card does not toggle its radio.
 
@@ -198,7 +200,7 @@ The pre-adjustment Kitty, Fish, Hyprland, and README files are saved in `~/.loca
 
 Bind the volume and display-brightness keys in `~/.config/hypr/hyprland.lua` to `~/.config/mako/hardware-meter volume up|down|mute` and `~/.config/mako/hardware-meter brightness up|down`. Keep repeat enabled for up/down only. Both controls update one themed top-center meter below Waybar in 5% steps; mute shows an empty meter. It clears after 1.2 seconds and is not saved to notification history.
 
-Bind `SUPER + ALT + M` to `python3 -B ~/.config/waybar/now-playing.py` in the machine-local Hyprland config. The top-right card follows the same active MPRIS player as Waybar, independently of the bar's idle timeout. Local cover art colors only the play/pause button; remote or missing covers use the text-only layout. Tab through available controls and press Space to activate. Escape, the shortcut, or a click outside the card closes it without changing playback.
+Bind `SUPER + ALT + M` to `python3 -B ~/.config/waybar/now-playing.py` in the machine-local Hyprland config. The card follows the same active MPRIS player as Waybar. While it is open and playing, the accent waveform shows the **default audio output mix**, not an individual app or microphone. It follows output changes, saves no audio, and stops on pause, close, or disabled GTK animations. Local cover art colors the play/pause button. Tab through available controls and press Space to activate. Escape, the shortcut, or a click outside closes the card without changing playback.
 
 ### Desktop tools and window controls
 

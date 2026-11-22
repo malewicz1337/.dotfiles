@@ -60,18 +60,18 @@
     box-shadow: none;
 }
 
-#connectivity-card switch {
+.status-card switch {
     background: @surface;
     border: none;
     box-shadow: none;
 }
 
-#connectivity-card switch slider {
+.status-card switch slider {
     background: @muted;
     border: none;
     box-shadow: none;
 }
 
-#connectivity-card switch:checked slider {
+.status-card switch:checked slider {
     background: @accent;
 }

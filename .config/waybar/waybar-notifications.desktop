@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Notification Drawer
+Comment=Read recent notifications and toggle Do Not Disturb
+Exec=sh -c "exec python3 -B ~/.config/waybar/status_popup.py notifications"
+Icon=preferences-system-notifications
+Categories=Utility;
+Terminal=false

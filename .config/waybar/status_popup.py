@@ -49,7 +49,8 @@ def show_card(app, title, namespace, stylesheet, content, bar_height=0):
 
 def select_card(app, command):
     args = command.get_arguments()[1:]
-    titles = {"wifi": "Wi-Fi", "bluetooth": "Bluetooth", "audio": "Audio routing", "battery": "Battery"}
+    titles = {"wifi": "Wi-Fi", "bluetooth": "Bluetooth", "audio": "Audio routing",
+              "battery": "Battery", "notifications": "Notifications"}
     if len(args) != 1 or args[0] not in titles:
         return 2
     kind = args[0]
@@ -67,6 +68,9 @@ def select_card(app, command):
     elif kind == "battery":
         from battery_card import BatteryCard
         content = BatteryCard()
+    elif kind == "notifications":
+        from notification_drawer import NotificationDrawer
+        content = NotificationDrawer()
     else:
         from connectivity import radio_card
         content = radio_card(kind)
