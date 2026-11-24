@@ -50,14 +50,13 @@ def toggle(app):
 
     GtkLayerShell.init_for_window(window)
     GtkLayerShell.set_namespace(window, "waybar-calendar")
-    GtkLayerShell.set_layer(window, GtkLayerShell.Layer.OVERLAY)
+    GtkLayerShell.set_layer(window, GtkLayerShell.Layer.TOP)
     GtkLayerShell.set_keyboard_mode(window, GtkLayerShell.KeyboardMode.EXCLUSIVE)
     GtkLayerShell.set_exclusive_zone(window, -1)
     for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM,
                  GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
         GtkLayerShell.set_anchor(window, edge, True)
 
-    # A transparent backdrop consumes the dismissing click, including on the clock.
     backdrop = Gtk.EventBox(visible_window=False)
 
     def dismiss(*_):

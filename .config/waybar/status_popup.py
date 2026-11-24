@@ -20,7 +20,7 @@ def show_card(app, title, namespace, stylesheet, content, bar_height=0):
 
     GtkLayerShell.init_for_window(window)
     GtkLayerShell.set_namespace(window, namespace)
-    GtkLayerShell.set_layer(window, GtkLayerShell.Layer.OVERLAY)
+    GtkLayerShell.set_layer(window, GtkLayerShell.Layer.TOP)
     GtkLayerShell.set_keyboard_mode(window, GtkLayerShell.KeyboardMode.EXCLUSIVE)
     GtkLayerShell.set_exclusive_zone(window, -1)
     for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM,

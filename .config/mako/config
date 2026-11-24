@@ -1,10 +1,12 @@
 font=MonaspiceNe Nerd Font Mono 10
+anchor=bottom-left
+layer=overlay
 width=320
 height=180
-margin=4
-padding=8
+margin=8
+padding=12,16
 border-size=0
-border-radius=0
+border-radius=14
 max-visible=3
 max-history=25
 default-timeout=5000
@@ -16,7 +18,6 @@ default-timeout=0
 
 [app-name=hardware-meter]
 anchor=top-center
-layer=overlay
 width=210
 margin=40,0,0
 padding=3,14
