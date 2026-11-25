@@ -427,6 +427,11 @@ grep -qxF "$FISH" /etc/shells || echo "$FISH" | sudo tee -a /etc/shells
 chsh -s "$FISH"
 ```
 
+Two cleanup functions are available in Fish:
+
+- `omp-nuke` stops supervised project and global OMP units across projects. It leaves session units and unsupervised processes running.
+- `tmp-nuke` previews eligible entries in `/tmp` and requires `DELETE` to remove them. It skips entire trees containing foreign-owned entries, mounts, sockets, or recognized runtime directories. Other open files can still be deleted; close applications first.
+
 ### tmux
 
 Install TPM, start tmux, then press `Ctrl-a` followed by `I`:

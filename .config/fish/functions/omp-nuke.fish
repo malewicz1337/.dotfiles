@@ -1,5 +1,5 @@
 function omp-nuke --description 'Stop all OMP-managed project and global services'
-    command python3 -c '
+    command python3 -I -c '
 import json
 import subprocess
 import sys
@@ -8,22 +8,27 @@ try:
     listing = subprocess.run(
         ["omp", "ps", "--all", "--json"], check=True, stdout=subprocess.PIPE, text=True
     )
-    scopes = json.loads(listing.stdout)
+    reports = json.loads(listing.stdout)["reports"]
     failed = False
     stopped = 0
-    for scope in scopes:
+    for report in reports:
+        scope = report["scope"]
         if scope["kind"] == "project":
-            target = ["--dir", scope["projectDir"]]
+            location = scope["dir"]
+            target = ["--dir", location]
         elif scope["kind"] == "global":
-            target = ["--global", scope["service"]]
+            location = "global"
+            target = ["--all"]
+        elif scope["kind"] == "session":
+            continue
         else:
             raise ValueError("Unknown OMP service scope: " + scope["kind"])
-        for daemon in scope["daemons"]:
-            if daemon["state"] in ("exited", "failed"):
+        for unit in report["units"]:
+            if not unit["supervised"] or unit["state"] in ("exited", "failed"):
                 continue
-            name = daemon["name"]
-            print("Stopping " + name + " (" + target[1] + ")", flush=True)
-            result = subprocess.run(["omp", "ps", "stop", name, *target])
+            unit_id = unit["id"]
+            print("Stopping {} [{}] ({})".format(unit["label"], unit_id, location), flush=True)
+            result = subprocess.run(["omp", "ps", "stop", unit_id, *target])
             if result.returncode:
                 failed = True
             else:
