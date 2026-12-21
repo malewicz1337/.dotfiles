@@ -1,0 +1,19 @@
+@import "status-card.css";
+
+.status-card {
+    padding: 8px 12px;
+    color: @accent;
+}
+
+#brightness {
+    color: @warning;
+}
+
+#meter-readout {
+    font-size: 13px;
+    color: @text;
+}
+
+#muted, #muted #meter-readout {
+    color: @muted;
+}

@@ -11,7 +11,7 @@
 }
 
 .status-card .card-title {
-    font-size: 17px;
+    font-size: 15px;
     font-weight: bold;
 }
 
@@ -23,12 +23,27 @@
     font-weight: bold;
 }
 
-.status-card .selected-device {
-    color: @accent;
+#audio-card {
+    min-width: 230px;
 }
 
-.status-card .route-row, #connectivity-card .device-row {
-    padding: 5px 8px;
+#audio-card .section-label {
+    padding: 2px 6px;
+    font-size: 12px;
+}
+
+#audio-card .route-row {
+    min-height: 30px;
+    padding: 0 6px;
+}
+
+#audio-card .selected-device {
+    color: @accent;
+    background: alpha(@accent, 0.12);
+}
+
+#connectivity-card .device-row {
+    padding: 4px 8px;
 }
 
 #connectivity-card .device-row:disabled {

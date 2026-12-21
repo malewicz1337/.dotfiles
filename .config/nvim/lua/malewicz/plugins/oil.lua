@@ -1,12 +1,11 @@
 return {
 	{
 		"stevearc/oil.nvim",
-		opts = {},
 		dependencies = {
 			{ "echasnovski/mini.icons", opts = {} },
 			{
-				dir = vim.fn.expand("~/Desktop/oil-git.nvim"),
-				dependencies = { "stevearc/oil.nvim" },
+				"malewicz1337/oil-git.nvim",
+				dev = true,
 				opts = {
 					show_file_highlights = true,
 					show_directory_highlights = false,
@@ -30,7 +29,7 @@ return {
 				view_options = {
 					show_hidden = true,
 					is_always_hidden = function(name, _)
-						return name == ".DS_Store" or name == ".."
+						return name == ".."
 					end,
 				},
 				win_options = {

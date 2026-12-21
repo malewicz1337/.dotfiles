@@ -1,4 +1,4 @@
-@import "wallpaper-palette/waybar.css";
+@import "glass.css";
 
 window#status-overlay {
     background: transparent;
@@ -6,10 +6,7 @@ window#status-overlay {
 }
 
 .status-card {
-    padding: 12px 16px;
-    border-radius: 14px;
-    background: @base;
-    color: @text;
+    padding: 10px 12px;
     font-family: "MonaspiceNe Nerd Font Mono", monospace;
     font-size: 13px;
 }
@@ -26,7 +23,7 @@ window#status-overlay {
 }
 
 .status-card button:hover {
-    background: @surface;
+    background: alpha(@text, 0.10);
 }
 
 .status-card button:focus, .status-card switch:focus, .status-card entry:focus {

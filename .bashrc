@@ -1,12 +1,6 @@
-case ":$PATH:" in
-    *":$HOME/.local/bin:"*) ;;
-    *) export PATH="$HOME/.local/bin:$PATH" ;;
-esac
+[[ -r ~/.profile ]] && . ~/.profile
 
-case $- in
-    *i*) ;;
-    *) return ;;
-esac
+[[ $- != *i* ]] && return
 
 export STARSHIP_CONFIG="$HOME/.config/starship/starship.toml"
 

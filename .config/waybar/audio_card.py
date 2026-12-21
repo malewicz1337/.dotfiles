@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from dataclasses import dataclass
 from threading import Thread
 
@@ -87,13 +88,12 @@ def label(text, style, **properties):
 
 class AudioCard(Gtk.Box):
     def __init__(self):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6, name="audio-card")
         self.get_style_context().add_class("status-card")
-        self.add(label("Audio devices", "card-title"))
         self.scroll = Gtk.ScrolledWindow(propagate_natural_height=True, max_content_height=334)
         self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.scroll.set_no_show_all(True)
-        self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         self.scroll.add(self.list_box)
         self.add(self.scroll)
         self.message = label("", "secondary", wrap=True, max_width_chars=34)
@@ -221,28 +221,24 @@ class AudioCard(Gtk.Box):
             choices = [route for route in routes if route.kind == kind]
             if not choices:
                 self.list_box.add(label(empty, "secondary"))
-            elif kind == "source":
-                self.list_box.add(label("Changing input can affect active recordings.", "secondary",
-                                        wrap=True, max_width_chars=34))
+            titles = Counter(route.title for route in choices)
             for route in choices:
                 button = Gtk.Button()
                 button.get_style_context().add_class("route-row")
                 row = Gtk.Box(spacing=8)
                 button.add(row)
-                names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-                row.pack_start(names, True, True, 0)
                 title = Gtk.Label(label=route.title, xalign=0, max_width_chars=30,
                                   ellipsize=Pango.EllipsizeMode.END)
-                names.add(title)
+                row.pack_start(title, True, True, 0)
                 accessible = f"{heading}: {route.title}"
                 if route.detail:
-                    names.add(label(route.detail, "secondary", max_width_chars=30,
-                                    ellipsize=Pango.EllipsizeMode.END))
                     accessible += f", {route.detail}"
                 if route.selected:
-                    row.add(label("Default", "selected-device"))
+                    button.get_style_context().add_class("selected-device")
+                    row.add(Gtk.Image.new_from_icon_name("object-select-symbolic", Gtk.IconSize.MENU))
                     accessible += ", default"
-                button.set_tooltip_text(accessible)
+                if titles[route.title] > 1 or len(route.title) > 30:
+                    button.set_tooltip_text(accessible)
                 button.get_accessible().set_name(accessible)
                 button.connect("clicked", self._choose, route)
                 self.buttons[route.key] = button

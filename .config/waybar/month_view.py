@@ -7,6 +7,8 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gtk
 
+from calendar_events import event_days
+
 
 _DAY_STEPS = {
     Gdk.KEY_Left: -1, Gdk.KEY_Right: 1,
@@ -18,12 +20,14 @@ _LAST_ORDINAL = date.max.toordinal()
 
 
 class MonthView(Gtk.Box):
-    def __init__(self, open_day):
+    def __init__(self, open_day, events_directory):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.set_name("month-view")
         self.set_size_request(334, -1)
         self._selected = date.today()
         self._open_day = open_day
+        self._events_directory = events_directory
+        self._start = None
 
         header = Gtk.Box()
         self.pack_start(header, False, False, 0)
@@ -107,7 +111,12 @@ class MonthView(Gtk.Box):
     def _refresh(self):
         selected = self._selected
         first = selected.replace(day=1)
-        self._start = first.toordinal() - first.weekday()
+        start = first.toordinal() - first.weekday()
+        if start != self._start:
+            last = min(start + len(self._days) - 1, _LAST_ORDINAL)
+            self._event_days = event_days(self._events_directory, date.fromordinal(start),
+                                          date.fromordinal(last))
+            self._start = start
         self._previous.set_sensitive(first != date.min)
         self._next.set_sensitive((selected.year, selected.month) != (9999, 12))
         self._title.set_text(selected.strftime("%B %Y"))
@@ -128,9 +137,14 @@ class MonthView(Gtk.Box):
                 name += ", today"
             if day == selected:
                 name += ", selected"
+            has_events = day in self._event_days
+            if has_events:
+                name += ", has calendar events"
+            button.set_tooltip_text(name if has_events else None)
             button.get_accessible().set_name(name)
             style = button.get_style_context()
             for cls, active in (("today", day == today), ("selected", day == selected),
+                                ("has-events", has_events),
                                 ("other-month", day is None or day.month != selected.month)):
                 if active:
                     style.add_class(cls)

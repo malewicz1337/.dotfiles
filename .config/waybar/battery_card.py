@@ -8,7 +8,7 @@ from gi.repository import Gio, GLib, Gtk
 
 SERVICE = "org.freedesktop.UPower"
 ROOT = "/org/freedesktop/UPower"
-BATTERY = ROOT + "/devices/battery_BAT0"
+BATTERY_TYPE = 2
 STATES = {1: "Charging", 2: "Discharging", 3: "Empty", 4: "Fully charged",
           5: "Waiting to charge", 6: "Waiting to discharge"}
 
@@ -47,7 +47,7 @@ class BatteryCard(Gtk.Box):
         self.details.set_no_show_all(True)
         self.add(self.details)
 
-        self.manager = self.battery = None
+        self.manager = self.batteries = None
         self.manager_handlers = []
         self.connect("destroy", self._close)
         try:
@@ -57,33 +57,39 @@ class BatteryCard(Gtk.Box):
             return
         self.manager_handlers = [self.manager.connect("g-signal", self._device_changed),
                                  self.manager.connect("g-properties-changed", self._render),
-                                 self.manager.connect("notify::g-name-owner", self._load_battery)]
-        self._load_battery()
+                                 self.manager.connect("notify::g-name-owner", self._load_batteries)]
+        self._load_batteries()
 
     def _device_changed(self, manager, sender, signal, args):
-        if signal in ("DeviceAdded", "DeviceRemoved") and args.unpack() == (BATTERY,):
-            self._load_battery()
+        if signal in ("DeviceAdded", "DeviceRemoved"):
+            self._load_batteries()
 
-    def _load_battery(self, *_):
-        self._drop_battery()
+    def _load_batteries(self, *_):
+        self._drop_batteries()
         if self.manager.get_name_owner():
             try:
-                self.battery = proxy(BATTERY, SERVICE + ".Device")
+                paths, = self.manager.call_sync(
+                    "EnumerateDevices", None, Gio.DBusCallFlags.NONE, -1, None).unpack()
+                # Only physical system batteries expose health; exclude peripherals.
+                devices = (proxy(path, SERVICE + ".Device") for path in sorted(paths))
+                self.batteries = [device for device in devices
+                                  if value(device, "Type") == BATTERY_TYPE and value(device, "PowerSupply")]
             except GLib.Error:
                 self._render()
                 return
-            self.battery_handler = self.battery.connect("g-properties-changed", self._render)
+            for device in self.batteries:
+                device.connect("g-properties-changed", self._render)
         self._render()
 
     def _render(self, *_):
-        battery = self.battery
+        battery = next((device for device in self.batteries or () if value(device, "IsPresent")), None)
         title = "Battery"
         lines = []
         if not self.manager or not self.manager.get_name_owner():
             state = "Power information unavailable"
-        elif battery is None:
+        elif self.batteries is None:
             state = "Battery information unavailable"
-        elif not value(battery, "IsPresent"):
+        elif battery is None:
             state = "No battery detected"
         else:
             charge = value(battery, "Percentage")
@@ -111,13 +117,13 @@ class BatteryCard(Gtk.Box):
         self.details.set_text("\n".join(lines))
         self.details.set_visible(bool(lines))
 
-    def _drop_battery(self):
-        if self.battery is not None:
-            self.battery.disconnect(self.battery_handler)
-            self.battery = None
+    def _drop_batteries(self):
+        for device in self.batteries or ():
+            device.disconnect_by_func(self._render)
+        self.batteries = None
 
     def _close(self, *_):
-        self._drop_battery()
+        self._drop_batteries()
         for handler in self.manager_handlers:
             self.manager.disconnect(handler)
         self.manager_handlers.clear()

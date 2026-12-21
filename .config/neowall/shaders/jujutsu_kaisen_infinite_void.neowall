@@ -1,0 +1,4 @@
+shader jujutsu_kaisen_infinite_void.glsl
+image {
+  ch0 art/jujutsu_kaisen_infinite_void.jpg
+}

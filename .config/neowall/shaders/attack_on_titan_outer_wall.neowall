@@ -1,0 +1,4 @@
+shader attack_on_titan_outer_wall.glsl
+image {
+  ch0 art/attack_on_titan_outer_wall.jpg
+}

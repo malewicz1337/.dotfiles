@@ -1,0 +1,4 @@
+shader neon_monsoon.glsl
+image {
+  ch0 ~/Pictures/Wallpapers/rainy-alley.jpg
+}

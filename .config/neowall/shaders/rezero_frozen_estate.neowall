@@ -1,0 +1,4 @@
+shader rezero_frozen_estate.glsl
+image {
+  ch0 art/rezero_frozen_estate.jpg
+}

@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -P -- "$(dirname -- "$0")"
+
+# Waybar's relative palette link resolves from the physical checkout.
+if [[ ! .. -ef $HOME ]]; then
+    echo 'Clone directly under your home directory, e.g. ~/.dotfiles.' >&2
+    exit 1
+fi
+
+declare -A links=()
+conflicts=0
+link() {
+    local source=$PWD/$1 target=$HOME/${2:-$1}
+    if [[ $target -ef $source ]]; then
+        return
+    elif [[ -e $target || -L $target ]]; then
+        printf 'Already exists: %s\n' "$target" >&2
+        conflicts=1
+    else
+        links["$target"]=$source
+    fi
+}
+
+for path in .bash_profile .bashrc .gitconfig .hushlogin .profile .tmux.conf .vimrc \
+    .config/{fuzzel,ghostty,kitty,mako,nvim,starship,waybar} \
+    .config/{git/ignore,gtk-3.0/gtk.css,Thunar/quick-look,neowall/shaders} \
+    .config/fish/{config.fish,completions/omp.fish,functions} \
+    .config/hypr/{hyprland.lua,hypridle.conf,hyprlock.conf,hyprsunset.conf,lock-layout.conf,clipboard-history,effects,screenshot-preview} \
+    .config/waypaper/{live.py,pick-wallpaper,previews.py,sync-appearance,thunar.css.in}; do
+    link "$path"
+done
+for entry in .config/{waybar,waypaper}/*.desktop; do
+    link "$entry" ".local/share/applications/${entry##*/}"
+done
+for image in .config/waypaper/backgrounds/* .config/ghostty/backgrounds/witch.png; do
+    link "$image" "Pictures/Wallpapers/${image##*/}"
+done
+link .config/waybar/pane-anchor.conf .config/systemd/user/waybar.service.d/pane-anchor.conf
+if (( conflicts )); then
+    echo 'Back up conflicting targets and rerun. No links were changed.' >&2
+    exit 1
+fi
+
+# Install the rebuilt module atomically, even if Waybar is using the old one.
+lib=$HOME/.local/lib/waybar
+mkdir -p "$lib"
+module=$(mktemp "$lib/pane-anchor.XXXXXXXX")
+trap 'rm -f -- "$module"' EXIT
+cc -shared -fPIC .config/waybar/pane-anchor.c -o "$module" $(pkg-config --cflags --libs gtk-layer-shell-0 gtk+-3.0)
+mv -T -- "$module" "$lib/pane-anchor.so"
+
+for target in "${!links[@]}"; do
+    mkdir -p -- "${target%/*}"
+    ln -sT -- "${links[$target]}" "$target"
+done
+# Waypaper rewrites its preferences when the GUI saves them.
+settings=$HOME/.config/waypaper/config.ini
+if [[ ! -e $settings && ! -L $settings ]]; then
+    cp --no-clobber .config/waypaper/config.ini "$settings"
+fi
+.config/waypaper/sync-appearance --init
+printf 'Created %d links. Run systemctl --user daemon-reload before starting Hyprland.\n' "${#links[@]}"

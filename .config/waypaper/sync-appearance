@@ -4,14 +4,18 @@ import colorsys
 import fcntl
 import json
 import os
+import shutil
+import stat
 import subprocess
+from contextlib import contextmanager
 from pathlib import Path
 from string import Template
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from typing import NamedTuple
 
 STATE = Path.home() / ".local/state/waypaper"
 PALETTE = STATE / "appearance"
+SDDM_APPEARANCE = Path("/usr/local/share/sddm/themes/hyprlock/appearance")
 
 
 class Palette(NamedTuple):
@@ -64,14 +68,24 @@ def theme_files(p):
     yield "thunar.css", thunar.substitute({role: f"#{value}" for role, value in colors.items()})
     yield "hyprlock.conf", "".join(f"${role} = rgb({value})\n" for role, value in colors.items())
 
+    # Waybar's dark glass stop, more opaque where text shadows aren't available.
+    tint = bytes(
+        round(0.9 * 0.25 * base + 0.1 * accent)
+        for base, accent in zip(bytes.fromhex(p.base), bytes.fromhex(p.accent))
+    ).hex()
+    background = f"{tint}d9"
+    border = f"{p.accent}24"
     launcher = {
-        "background": p.base, "text": p.text, "message": p.text, "prompt": p.accent, "placeholder": p.muted,
+        "text": p.text, "message": p.text, "prompt": p.accent, "placeholder": p.muted,
         "input": p.text, "match": p.accent, "selection": p.accent, "selection-text": p.base,
-        "selection-match": p.base, "counter": p.muted, "border": p.accent,
+        "selection-match": p.base, "counter": p.muted,
     }
-    yield "fuzzel.ini", "[colors]\n" + "".join(f"{key}={value}ff\n" for key, value in launcher.items())
+    yield "fuzzel.ini", (
+        f"[colors]\nbackground={background}\nborder={border}\n"
+        + "".join(f"{key}={value}ff\n" for key, value in launcher.items())
+    )
     yield "mako.conf", (
-        f"background-color=#{p.base}ff\ntext-color=#{p.text}ff\nborder-color=#{p.accent}ff\n"
+        f"background-color=#{background}\ntext-color=#{p.text}ff\nborder-color=#{border}\n"
         f"progress-color=over #{p.accent}40\n\n[urgency=critical]\n"
         f"background-color=#{p.surface}ff\ntext-color=#{p.text}ff\nborder-color=#{p.error}ff\n"
     )
@@ -81,12 +95,11 @@ def render_wallpaper(destination):
     from PIL import Image, ImageOps
 
     outputs = json.loads(subprocess.check_output(["awww", "query", "--json"]))[""]
-    if not outputs:
-        raise ValueError("awww has no active outputs")
-    output = next((item for item in outputs if item["name"] == "eDP-1"), outputs[0])
-    path = output["displaying"].get("image")
-    if not path:
-        raise ValueError(f"{output['name']} is not displaying an image")
+    images = (item for item in outputs if item["displaying"].get("image"))
+    output = max(images, key=lambda item: item["name"].startswith("eDP-"), default=None)
+    if output is None:
+        raise ValueError("no awww output is displaying an image")
+    path = output["displaying"]["image"]
     size = tuple(round(output[axis] * output["scale"]) for axis in ("width", "height"))
     with Image.open(path) as source:
         source.draft("RGB", size)
@@ -99,6 +112,54 @@ def render_wallpaper(destination):
     accent = colorsys.hls_to_rgb(hue, 0.70, min(saturation, 0.32))
     cover.point(lambda channel: channel * 0.52).save(destination, "JPEG", quality=90)
     return bytes(round(channel * 255) for channel in accent).hex()
+
+
+@contextmanager
+def sddm_output(target):
+    with NamedTemporaryFile(dir=target.parent, delete=False) as output:
+        temporary = Path(output.name)
+        try:
+            yield output
+            output.flush()
+            os.fchmod(output.fileno(), 0o640)
+            temporary.replace(target)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def publish_sddm(palette):
+    try:
+        directory = SDDM_APPEARANCE.lstat()
+    except FileNotFoundError:
+        return
+    if directory.st_uid != os.getuid():
+        return
+    if not stat.S_ISDIR(directory.st_mode):
+        raise NotADirectoryError(str(SDDM_APPEARANCE))
+
+    source = STATE / "lock.jpg"
+    target = SDDM_APPEARANCE / "lock.jpg"
+    try:
+        image = source.stat()
+    except FileNotFoundError:
+        image = None
+    if image is not None:
+        try:
+            installed = target.lstat()
+        except FileNotFoundError:
+            installed = None
+        # Preserve the source timestamp so palette switches need not read or copy the JPEG.
+        if (installed is None or installed.st_mode != (stat.S_IFREG | 0o640)
+                or installed.st_gid != directory.st_gid
+                or installed.st_size != image.st_size or installed.st_mtime_ns != image.st_mtime_ns):
+            with source.open("rb") as jpeg, sddm_output(target) as output:
+                shutil.copyfileobj(jpeg, output)
+                output.flush()
+                os.utime(output.fileno(), ns=(image.st_atime_ns, image.st_mtime_ns))
+
+    colors = "[Colors]\n" + "".join(f"{key}=#{value}\n" for key, value in palette._asdict().items())
+    with sddm_output(SDDM_APPEARANCE / "palette.ini") as output:
+        output.write(colors.encode("ascii"))
 
 
 def sync(initialize, choice):
@@ -135,6 +196,7 @@ def sync(initialize, choice):
             if not PREFERENCE.exists() or PREFERENCE.read_text() != preference_text:
                 (staging / "theme.json").write_text(preference_text)
                 (staging / "theme.json").replace(PREFERENCE)
+        publish_sddm(palette)
         if mako_changed and not initialize:
             subprocess.run(["makoctl", "reload"], check=True)
 

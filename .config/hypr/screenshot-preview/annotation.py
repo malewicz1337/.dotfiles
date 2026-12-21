@@ -43,9 +43,9 @@ def mark(cr, tool, start, end, width):
 
 
 class AnnotationWindow(Gtk.ApplicationWindow):
-    def __init__(self, app, path):
+    def __init__(self, app, png):
         try:
-            self.source = cairo.ImageSurface.create_from_png(str(path))
+            self.source = cairo.ImageSurface.create_from_png(io.BytesIO(png))
         except cairo.Error as error:
             raise OSError("Could not read capture") from error
         super().__init__(application=app, title="Annotate screenshot", name="screenshot-editor")
@@ -58,7 +58,8 @@ class AnnotationWindow(Gtk.ApplicationWindow):
         self.keyboard = False
         self.width = max(3, min(14, min(self.original[2:]) / 190))
 
-        layout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, border_width=10)
+        layout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        layout.get_style_context().add_class("status-card")
         self.add(layout)
         tools = Gtk.Box(spacing=6)
         layout.add(tools)
@@ -91,8 +92,11 @@ class AnnotationWindow(Gtk.ApplicationWindow):
         layout.add(actions)
         self.copy = Gtk.Button(label="Copy PNG")
         self.copy.get_style_context().add_class("suggested-action")
-        self.copy.connect("clicked", self.copy_png)
+        self.copy.connect("clicked", self.export_png, app.copy_png, "copy")
         actions.pack_end(self.copy, False, False, 0)
+        self.save = Gtk.Button(label="Save")
+        self.save.connect("clicked", self.export_png, app.save_png, "save")
+        actions.pack_end(self.save, False, False, 0)
         cancel = Gtk.Button(label="Cancel")
         cancel.connect("clicked", lambda _: self.destroy())
         actions.pack_end(cancel, False, False, 0)
@@ -172,6 +176,7 @@ class AnnotationWindow(Gtk.ApplicationWindow):
             self.keyboard = False
             self.start = self.cursor = point
             self.copy.set_sensitive(False)
+            self.save.set_sensitive(False)
             canvas.queue_draw()
         return True
 
@@ -190,6 +195,7 @@ class AnnotationWindow(Gtk.ApplicationWindow):
     def reset_drag(self):
         self.start = None
         self.copy.set_sensitive(True)
+        self.save.set_sensitive(True)
         self.canvas.queue_draw()
 
     def apply_edit(self):
@@ -228,6 +234,7 @@ class AnnotationWindow(Gtk.ApplicationWindow):
         elif self.start is None:
             self.start = self.cursor = (x, y)
             self.copy.set_sensitive(False)
+            self.save.set_sensitive(False)
         else:
             self.apply_edit()
         self.canvas.queue_draw()
@@ -242,7 +249,7 @@ class AnnotationWindow(Gtk.ApplicationWindow):
             return False
         return True
 
-    def copy_png(self, *_):
+    def export_png(self, _, export, action):
         if self.start is not None:
             return
         l, t, r, b = self.view
@@ -253,8 +260,8 @@ class AnnotationWindow(Gtk.ApplicationWindow):
             self.paint(cr)
             with io.BytesIO() as png:
                 flattened.write_to_png(png)
-                subprocess.run(["wl-copy", "--type", "image/png"], input=png.getvalue(), check=True, timeout=5)
+                export(png.getvalue())
         except (OSError, cairo.Error, subprocess.SubprocessError):
-            self.status.set_text("Could not copy the image. Your edits are still here.")
+            self.status.set_text(f"Could not {action} the image. Your edits are still here.")
             return
         self.destroy()

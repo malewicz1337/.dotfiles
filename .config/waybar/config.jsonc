@@ -1,99 +1,18 @@
-{
-    "output": "eDP-1",
-    "layer": "overlay",
-    "exclusive": false,
-    "passthrough": false,
-    "reload_style_on_change": true,
-    "start_hidden": true,
-    "on-sigusr1": "show",
-    "on-sigusr2": "hide",
-    "modes": {
-        "invisible": {
-            "layer": "overlay",
-            "visible": true,
-            "passthrough": true
-        }
+[
+    {
+        "include": "~/.config/waybar/pane-common.jsonc",
+        "name": "pane-left",
+        "margin-left": 8,
+        "modules-center": ["hyprland/workspaces", "cpu", "memory"]
     },
-    "position": "top",
-    "height": 36,
-    "margin": 0,
-    "spacing": 0,
-    "modules-left": ["hyprland/workspaces", "cpu", "memory"],
-    "modules-center": ["clock"],
-    "modules-right": ["network", "bluetooth", "custom/media", "pulseaudio", "battery", "tray"],
-    "hyprland/workspaces": {
-        "format": "{name}",
-        "on-click": "activate",
-        "ignore-workspaces": ["^H$"],
-        "sort-by-number": true
+    {
+        "include": "~/.config/waybar/pane-common.jsonc",
+        "modules-center": ["clock"]
     },
-    "cpu": {
-        "format": "CPU {usage}%",
-        "interval": 5
-    },
-    "memory": {
-        "format": "RAM {percentage}%",
-        "interval": 5
-    },
-    "custom/media": {
-        "exec": "~/.config/waybar/media-status",
-        "return-type": "json",
-        "hide-empty-text": true,
-        "escape": true,
-        "max-length": 26,
-        "exec-on-event": false,
-        "on-click": "playerctl -p playerctld play-pause",
-        "on-click-middle": "playerctl -p playerctld previous",
-        "on-click-right": "playerctl -p playerctld next",
-        "on-click-backward": "playerctl -p playerctld previous",
-        "on-click-forward": "playerctl -p playerctld next"
-    },
-    "clock": {
-        "format": "{:%a %d %b  %I:%M %p}",
-        "on-click": "python3 -B ~/.config/waybar/calendar-popup.py",
-        "on-click-right": "python3 -B ~/.config/waybar/status_popup.py notifications",
-        "tooltip-format": "{:%A, %d %B %Y}"
-    },
-    "network": {
-        "interface": "wl*",
-        "format-wifi": " {signalStrength}%",
-        "format-linked": " …",
-        "format-disconnected": "󰖪 Offline",
-        "format-disabled": "󰖪 Off",
-        "tooltip-format-wifi": "{essid}\n{ipaddr}",
-        "tooltip-format-disconnected": "Wi-Fi disconnected",
-        "tooltip-format-disabled": "Wi-Fi off",
-        "on-click": "python3 -B ~/.config/waybar/status_popup.py wifi"
-    },
-    "bluetooth": {
-        "format": "",
-        "format-connected": " {num_connections}",
-        "format-disabled": "󰂲",
-        "format-off": "󰂲",
-        "format-no-controller": "󰂲",
-        "tooltip-format": "Bluetooth: {status}",
-        "tooltip-format-connected": "Bluetooth: {num_connections} connected",
-        "on-click": "python3 -B ~/.config/waybar/status_popup.py bluetooth"
-    },
-    "pulseaudio": {
-        "format": " {volume}%",
-        "format-muted": "󰝟 Muted",
-        "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
-        "on-click-right": "python3 -B ~/.config/waybar/status_popup.py audio",
-        "scroll-step": 5
-    },
-    "battery": {
-        "states": { "warning": 25, "critical": 10 },
-        "format": "{icon} {capacity}%",
-        "format-icons": ["", "", "", "", ""],
-        "format-charging": "󰂄 {capacity}%",
-        "format-plugged": " {capacity}%",
-        "on-click": "python3 -B ~/.config/waybar/status_popup.py battery",
-        "tooltip-format": "{timeTo}"
-    },
-    "tray": {
-        "icon-size": 14,
-        "icons": { "blueman": false },
-        "spacing": 6
+    {
+        "include": "~/.config/waybar/pane-common.jsonc",
+        "name": "pane-right",
+        "margin-right": 8,
+        "modules-center": ["network", "bluetooth", "custom/media", "pulseaudio", "backlight", "battery", "tray"]
     }
-}
+]

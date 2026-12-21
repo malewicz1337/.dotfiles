@@ -1,3 +1,5 @@
+import json
+import socket
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
@@ -10,15 +12,16 @@ from gi.repository import Gdk, Gio, GLib, Gtk, GtkLayerShell
 
 from month_view import MonthView
 
+VAULT = Path.home() / "Documents" / "Obsidian Vault"
+
 
 def day_uri(day):
     iso = day.isoformat()
-    vault = Path.home() / "Documents" / "Obsidian Vault"
-    days = vault / "Calendar" / "Days"
+    days = VAULT / "Calendar" / "Days"
     if not days.is_dir():
         raise FileNotFoundError(f"Restore the planner folder: {days}")
     note = days / f"{iso}.md"
-    params = {"vault": vault.name, "file": str(note.relative_to(vault))}
+    params = {"vault": VAULT.name, "file": str(note.relative_to(VAULT))}
     if note.is_file():
         action = "open"
     elif note.exists():
@@ -32,6 +35,30 @@ def day_uri(day):
             "## Notes\n"
         )
     return f"obsidian://{action}?{urlencode(params, quote_via=quote)}"
+
+
+def launch_day(uri, context):
+    # On Arch the second Electron process can exit before forwarding its URI.
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as instance:
+        instance.settimeout(2)
+        try:
+            instance.connect(str(Path(GLib.get_user_runtime_dir()) / ".obsidian-cli.sock"))
+        except (FileNotFoundError, ConnectionRefusedError):
+            Gio.AppInfo.launch_default_for_uri(uri, context)
+            return
+
+        request = {"argv": [uri], "tty": False}
+        instance.sendall(json.dumps(request).encode() + b"\n")
+        expected = f"Processed URI {uri}\n".encode()
+        with instance.makefile("rb") as reply:
+            if reply.readline(len(expected)) != expected:
+                raise OSError("Obsidian did not accept the planner link.")
+
+    # Hyprland does not focus an existing window on another workspace on activation.
+    Gio.Subprocess.new(
+        ["hyprctl", "dispatch", 'hl.dsp.focus({window = "class:^md[.]obsidian[.]Obsidian$"})'],
+        Gio.SubprocessFlags.STDOUT_SILENCE,
+    ).wait_check(None)
 
 
 def toggle(app):
@@ -72,20 +99,20 @@ def toggle(app):
 
     def open_day(day):
         try:
-            # Dispatch before destroying the layer surface; GTK's parent-window export is async.
+            # Cold launches need the timestamp from the activating GTK event.
             context = window.get_display().get_app_launch_context()
             context.set_timestamp(Gtk.get_current_event_time())
-            Gio.AppInfo.launch_default_for_uri(day_uri(day), context)
+            launch_day(day_uri(day), context)
         except OSError as exc:
             error.set_text(str(exc))
         except GLib.Error as exc:
-            error.set_text(f"Check the Obsidian URI handler: {exc.message}")
+            error.set_text(f"Could not open the Obsidian planner: {exc.message}")
         else:
             window.destroy()
             return
         error.show()
 
-    view = MonthView(open_day)
+    view = MonthView(open_day, VAULT / "Calendar" / "Events")
     error = Gtk.Label(wrap=True, max_width_chars=40, xalign=0)
     error.set_no_show_all(True)
     view.pack_end(error, False, False, 0)

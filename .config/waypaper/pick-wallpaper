@@ -1,24 +1,40 @@
-#!/usr/bin/python3
-import configparser
+#!/usr/bin/python3 -B
 import math
 import os
+import subprocess
 import sys
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
+from ctypes import CDLL
 
 import gi
 from PIL import Image, ImageOps
 
-gi.require_version("Gdk", "3.0")
-gi.require_version("Gtk", "3.0")
-gi.require_version("GtkLayerShell", "0.1")
-from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, GtkLayerShell
+# Layer shell must be linked before GTK loads libwayland-client.
+CDLL("libgtk4-layer-shell.so.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("Gtk", "4.0")
+gi.require_version("Graphene", "1.0")
+gi.require_version("Gtk4LayerShell", "1.0")
+from gi.repository import Gdk, GLib, Graphene, Gtk, Gtk4LayerShell
 
-FOLDER = Path.home() / "Pictures/Wallpapers"
-EXTENSIONS = {".avif", ".bmp", ".gif", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp"}
+import live
+from previews import LivePreviews, texture
+
 SIZE = (384, 768)
 HEIGHT_FRACTION = 0.42
+
+
+def color(spec):
+    value = Gdk.RGBA()
+    value.parse(spec)
+    return value
+
+
+BLACK = color("#000000")
+CARD = color("#333d4c")
+SELECTED = color("#87bfd1")
+BORDER = color("rgba(135, 191, 209, 0.32)")
 
 
 def cropped_image(path, size):
@@ -26,123 +42,173 @@ def cropped_image(path, size):
         image.draft("RGB", size)
         ImageOps.exif_transpose(image, in_place=True)
         crop = ImageOps.fit(image, size, Image.Resampling.LANCZOS)
-        data = GLib.Bytes.new(crop.convert("RGB").tobytes())
-    return GdkPixbuf.Pixbuf.new_from_bytes(data, GdkPixbuf.Colorspace.RGB, False, 8, *size, size[0] * 3)
+        return texture(crop if crop.mode == "RGB" else crop.convert("RGB"))
 
 
-class Carousel(Gtk.Window):
+def paint_cover(snapshot, image, x, y, width, height, opacity):
+    if image is None:
+        return
+    iw, ih = image.get_width(), image.get_height()
+    scale = max(width / iw, height / ih)
+    w, h = iw * scale, ih * scale
+    snapshot.push_clip(Graphene.Rect().init(x, y, width, height))
+    snapshot.push_opacity(opacity)
+    snapshot.append_texture(image, Graphene.Rect().init(x + (width - w) / 2, y + (height - h) / 2, w, h))
+    snapshot.pop()
+    snapshot.pop()
+
+
+class Carousel(Gtk.Widget):
     def __init__(self, workers):
-        super().__init__(title="Wallpapers")
+        super().__init__(focusable=True)
         self.workers = workers
         self.cache = OrderedDict()
-        self.pending = set()
+        self.thumbnail_work = None
+        self.backdrops = OrderedDict()
         self.hits = []
         self.tick = None
         self.backdrop = None
         self.backdrop_key = None
         self.backdrop_work = None
-        try:
-            self.paths = sorted((p for p in FOLDER.iterdir() if p.suffix.lower() in EXTENSIONS and p.is_file()),
-                                key=lambda p: p.name.casefold())
-        except OSError as error:
-            self.paths = []
-            print(error, file=sys.stderr)
-        state = configparser.ConfigParser(interpolation=None)
-        state.read(Path.home() / ".local/state/waypaper/state.ini")
-        saved = state.get("State", "wallpaper", fallback="").splitlines()
-        active = Path(saved[0]).expanduser().resolve() if saved else None
-        self.target = next((i for i, path in enumerate(self.paths) if path.resolve() == active), 0)
+        self.paths = live.stills()
+        self.target = 0
+        saved = next(live.saved_stills(), None)
+        if saved:
+            active = saved.resolve()
+            self.target = next((i for i, path in enumerate(self.paths) if path.resolve() == active), 0)
+        self.shaders = []
+        if live.NEOWALL:
+            self.shaders = sorted(p for p in live.PREVIEWS.glob("*.webp") if p.is_file() and live.has_shader(p.stem))
+        shader = live.selected_shader() if self.shaders else None
+        self.other_paths = self.shaders
+        self.other_target = next((i for i, p in enumerate(self.shaders) if p.stem == shader), 0)
         self.position = float(self.target)
         self.goal = self.position
         self.velocity = 0.0
 
-        GtkLayerShell.init_for_window(self)
-        GtkLayerShell.set_namespace(self, "wallpaper-carousel")
-        GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)
-        GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.EXCLUSIVE)
-        GtkLayerShell.set_exclusive_zone(self, -1)
-        for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM, GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
-            GtkLayerShell.set_anchor(self, edge, True)
-        self.deck = Gtk.DrawingArea()
-        self.deck.connect("draw", self.draw_cards)
-        self.deck.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
-        self.add(self.deck)
-        self.connect("key-press-event", self.key_pressed)
-        self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.SCROLL_MASK | Gdk.EventMask.SMOOTH_SCROLL_MASK)
-        self.connect("button-press-event", self.clicked)
-        self.connect("scroll-event", self.scrolled)
-        self.connect("destroy", lambda *_: Gtk.main_quit())
+        self.previews = LivePreviews(self, workers)
+        self.get_settings().connect("notify::gtk-enable-animations", self.update_previews)
+        self.connect("unmap", self.stop_loading)
+        keys = Gtk.EventControllerKey()
+        keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", self.key_pressed)
+        self.add_controller(keys)
+        click = Gtk.GestureClick(button=1)
+        click.connect("pressed", self.clicked)
+        self.add_controller(click)
+        scroll = Gtk.EventControllerScroll.new(Gtk.EventControllerScrollFlags.BOTH_AXES)
+        scroll.connect("scroll", self.scrolled)
+        scroll.connect("scroll-end", lambda *_: self.select(self.target))
+        self.add_controller(scroll)
+        if self.shaders and (shader or not self.paths):
+            self.switch_mode()
+        else:
+            self.update_accessible_name()
+
+    @property
+    def selected(self):
+        return self.paths[self.target % len(self.paths)]
+
+    def stop_loading(self, *_):
+        self.previews.stop()
+        if self.thumbnail_work is not None:
+            self.thumbnail_work.cancel()
+            self.thumbnail_work = None
+        if self.backdrop_work is not None:
+            self.backdrop_work.cancel()
+            self.backdrop_work = None
+            self.backdrop_key = None
+
+    def update_previews(self, *_):
+        if self.paths is self.shaders:
+            self.previews.stop()
+            self.previews.start(self.paths, self.selected)
+
+    def switch_mode(self):
+        if not self.other_paths:
+            return
+        if self.tick is not None:
+            self.remove_tick_callback(self.tick)
+            self.tick = None
+        self.stop_loading()
+        self.paths, self.other_paths = self.other_paths, self.paths
+        self.target, self.other_target = self.other_target, self.target
+        self.goal = self.position = float(self.target)
+        self.velocity = 0.0
+        if self.paths is self.shaders:
+            self.previews.start(self.paths, self.selected)
         self.update_accessible_name()
+        self.queue_draw()
 
     def update_accessible_name(self):
-        name = self.paths[self.target % len(self.paths)].name if self.paths else "No wallpapers"
-        self.deck.get_accessible().set_name(name)
-
-    def load(self, path):
-        if path not in self.pending:
-            self.pending.add(path)
-            work = self.workers.submit(cropped_image, path, SIZE)
-            work.add_done_callback(lambda result: GLib.idle_add(self.loaded, path, result))
+        name = self.selected.stem if self.paths else "No wallpapers"
+        title = name.replace("_", " ").replace("-", " ").title()
+        mode = "Live" if self.paths is self.shaders else "Stills"
+        self.update_property([Gtk.AccessibleProperty.LABEL], [f"{mode}: {title}"])
 
     def loaded(self, path, result):
-        self.pending.remove(path)
+        if self.thumbnail_work is not result:
+            return GLib.SOURCE_REMOVE
+        self.thumbnail_work = None
         try:
-            self.cache[path] = Gdk.cairo_surface_create_from_pixbuf(result.result(), 1, None)
+            self.cache[path] = result.result()
         except (OSError, ValueError, Image.DecompressionBombError, GLib.Error) as error:
             print(f"{path}: {error}", file=sys.stderr)
             self.cache[path] = None
         if len(self.cache) > 32:
             self.cache.popitem(last=False)
-        self.redraw_cards()
+        self.queue_draw()
         return GLib.SOURCE_REMOVE
 
-    def redraw_cards(self):
-        height = self.deck.get_allocated_height()
-        top = max(0, int(height * (1 - HEIGHT_FRACTION) / 2) - 2)
-        self.deck.queue_draw_area(0, top, self.deck.get_allocated_width(), height - 2 * top)
-
-    def draw_backdrop(self, cr, width, height, scale):
-        cr.set_source_rgb(0, 0, 0)
-        cr.paint()
-        if not self.paths or not width or not height:
-            return
-        path = self.paths[self.target % len(self.paths)]
+    def backdrop_image(self, width, height):
+        path = self.selected
+        if self.paths is self.shaders:
+            return self.previews.frames.get(path)
+        scale = self.get_scale_factor()
         size = (width * scale, height * scale)
-        if self.backdrop_key != (path, size):
-            self.backdrop_key = (path, size)
-            if self.backdrop_work is not None:
-                self.backdrop_work.cancel()
+        key = (path, size)
+        if self.backdrop_key == key:
+            return self.backdrop
+        self.backdrop_key = key
+        if self.backdrop_work is not None:
+            self.backdrop_work.cancel()
+            self.backdrop_work = None
+        if key in self.backdrops:
+            self.backdrops.move_to_end(key)
+            self.backdrop = self.backdrops[key]
+        else:
             self.backdrop_work = self.workers.submit(cropped_image, path, size)
             self.backdrop_work.add_done_callback(lambda work: GLib.idle_add(self.backdrop_loaded, work))
-        if self.backdrop is not None:
-            cr.save()
-            cr.scale(width / self.backdrop.get_width(), height / self.backdrop.get_height())
-            cr.set_source_surface(self.backdrop, 0, 0)
-            cr.paint_with_alpha(0.78)
-            cr.restore()
+        return self.backdrop
 
     def backdrop_loaded(self, work):
         if work is not self.backdrop_work:
             return GLib.SOURCE_REMOVE
         self.backdrop_work = None
         try:
-            self.backdrop = Gdk.cairo_surface_create_from_pixbuf(work.result(), 1, None)
+            self.backdrop = work.result()
+            self.backdrops[self.backdrop_key] = self.backdrop
+            if len(self.backdrops) > 3:
+                self.backdrops.popitem(last=False)
         except (OSError, ValueError, Image.DecompressionBombError, GLib.Error) as error:
             print(f"{self.backdrop_key[0]}: {error}", file=sys.stderr)
             self.backdrop = None
-        self.deck.queue_draw()
+        self.queue_draw()
         return GLib.SOURCE_REMOVE
 
-    def draw_cards(self, deck, cr):
-        width, height = deck.get_allocated_width(), deck.get_allocated_height()
-        self.draw_backdrop(cr, width, height, deck.get_scale_factor())
-        card_height = min(height * HEIGHT_FRACTION, width * 0.32, SIZE[1] / deck.get_scale_factor())
-        card_width = card_height * SIZE[0] / SIZE[1]
+    def do_snapshot(self, snapshot):
+        width, height = self.get_width(), self.get_height()
+        snapshot.append_color(BLACK, Graphene.Rect().init(0, 0, width, height))
         count = len(self.paths)
         self.hits.clear()
-        if not count or card_width <= 0:
+        if not count or not width or not height:
             return
+        paint_cover(snapshot, self.backdrop_image(width, height), 0, 0, width, height, 0.78)
+        card_height = min(height * HEIGHT_FRACTION, width * 0.32, SIZE[1] / self.get_scale_factor())
+        card_width = card_height * SIZE[0] / SIZE[1]
         nearest = round(self.position)
+        next_card = None
+        closest = math.inf
         # Show each image once, including when the folder is smaller than the strip.
         for offset in range(-min(6, (count - 1) // 2), min(6, count // 2) + 1):
             slot = nearest + offset
@@ -157,26 +223,26 @@ class Carousel(Gtk.Window):
                 continue
             path = self.paths[slot % count]
             self.hits.append((x, y, w, h, slot))
-            cr.save()
-            cr.rectangle(x, y, w, h)
-            cr.clip()
-            cr.set_source_rgb(0.20, 0.24, 0.30)
-            cr.paint()
-            if path not in self.cache:
-                self.load(path)
-            else:
+            edge = 2 if slot == self.target else 1
+            frame = Graphene.Rect().init(x - edge, y - edge, w + 2 * edge, h + 2 * edge)
+            snapshot.append_color(SELECTED if slot == self.target else BORDER, frame)
+            snapshot.append_color(CARD, Graphene.Rect().init(x, y, w, h))
+            if self.paths is self.shaders:
+                image = self.previews.frames.get(path)
+            elif path in self.cache:
                 self.cache.move_to_end(path)
                 image = self.cache[path]
-                if image is not None:
-                    cr.translate(x, y)
-                    cr.scale(w / SIZE[0], h / SIZE[1])
-                    cr.set_source_surface(image, 0, 0)
-                    cr.paint_with_alpha(max(0.55, 1 - 0.08 * depth))
-            cr.restore()
-            cr.rectangle(x - 1, y - 1, w + 2, h + 2)
-            cr.set_line_width(2 if slot == self.target else 1)
-            cr.set_source_rgba(0.53, 0.75, 0.82, 1 if slot == self.target else 0.32)
-            cr.stroke()
+            else:
+                image = None
+                if self.thumbnail_work is None and abs(slot - self.target) < closest:
+                    closest = abs(slot - self.target)
+                    next_card = path
+            paint_cover(snapshot, image, x, y, w, h, max(0.55, 1 - 0.08 * depth))
+
+        # Keep the second worker free for the selected backdrop, even during fast scrolling.
+        if next_card is not None:
+            self.thumbnail_work = self.workers.submit(cropped_image, next_card, SIZE)
+            self.thumbnail_work.add_done_callback(lambda work: GLib.idle_add(self.loaded, next_card, work))
 
     def select(self, goal):
         if len(self.paths) < 2:
@@ -186,14 +252,16 @@ class Carousel(Gtk.Window):
         if self.target != slot:
             self.target = slot
             self.update_accessible_name()
+            if self.paths is self.shaders:
+                self.previews.select(self.selected)
         now = GLib.get_monotonic_time()
         self.snap_at = now + 100_000
         if not self.get_settings().get_property("gtk-enable-animations"):
             self.position = slot
-            self.redraw_cards()
+            self.queue_draw()
         elif self.tick is None:
             self.last_frame = now
-            self.tick = self.deck.add_tick_callback(self.animate)
+            self.tick = self.add_tick_callback(self.animate)
 
     def animate(self, deck, clock):
         now = clock.get_frame_time()
@@ -213,59 +281,72 @@ class Carousel(Gtk.Window):
             self.position = self.goal
             self.velocity = 0.0
             self.tick = None
-        self.redraw_cards()
+        self.queue_draw()
         return not done
 
     def apply(self):
         if self.paths:
-            path = self.paths[self.target % len(self.paths)]
+            path = self.selected
             try:
-                os.execlp("waypaper", "waypaper", "--wallpaper", str(path))
-            except OSError as error:
-                print(f"Cannot start Waypaper: {error}", file=sys.stderr)
+                if self.paths is self.shaders:
+                    live.apply(path.stem)
+                    self.get_root().close()
+                else:
+                    os.execlp("waypaper", "waypaper", "--wallpaper", str(path))
+            except (OSError, ValueError, subprocess.CalledProcessError) as error:
+                print(f"Cannot apply {path}: {error}", file=sys.stderr)
+                subprocess.run(["notify-send", "Cannot apply wallpaper", f"Choose another wallpaper instead of {path.stem}."])
 
-    def key_pressed(self, window, event):
-        if event.keyval == Gdk.KEY_Escape:
-            self.destroy()
-        elif event.keyval in (Gdk.KEY_Left, Gdk.KEY_Right):
-            self.select(self.target + (1 if event.keyval == Gdk.KEY_Right else -1))
-        elif event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+    def key_pressed(self, controller, key, keycode, state):
+        if key == Gdk.KEY_Escape:
+            self.get_root().close()
+        elif key in (Gdk.KEY_Tab, Gdk.KEY_ISO_Left_Tab):
+            self.switch_mode()
+        elif key in (Gdk.KEY_Left, Gdk.KEY_Right):
+            self.select(self.target + (1 if key == Gdk.KEY_Right else -1))
+        elif key in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
             self.apply()
         else:
             return False
         return True
 
-    def clicked(self, window, event):
-        if event.button != 1:
-            return False
-        if event.window != self.deck.get_window():
-            self.destroy()
-            return True
-        cx, cy = event.x, event.y
+    def clicked(self, gesture, presses, cx, cy):
         for x, y, w, h, slot in self.hits:
             if x <= cx <= x + w and y <= cy <= y + h:
                 self.select(slot)
-                return True
-        self.destroy()
+                return
+        self.get_root().close()
+
+    def scrolled(self, controller, dx, dy):
+        delta = dx if abs(dx) > abs(dy) else dy
+        if controller.get_unit() == Gdk.ScrollUnit.SURFACE:
+            delta /= 10.0
+        self.select(self.goal + delta)
         return True
 
-    def scrolled(self, window, event):
-        if event.direction == Gdk.ScrollDirection.SMOOTH:
-            if event.is_scroll_stop_event():
-                self.select(self.target)
-            else:
-                _, dx, dy = event.get_scroll_deltas()
-                self.select(self.goal + (dx if abs(dx) > abs(dy) else dy))
-        elif event.direction in (Gdk.ScrollDirection.LEFT, Gdk.ScrollDirection.UP):
-            self.select(self.target - 1)
-        elif event.direction in (Gdk.ScrollDirection.RIGHT, Gdk.ScrollDirection.DOWN):
-            self.select(self.target + 1)
-        return True
+
+def open_picker(app, workers):
+    deck = Carousel(workers)
+    if not deck.paths:
+        subprocess.run(["notify-send", "No wallpapers", f"Add images to {live.FOLDER}."])
+        return
+    window = Gtk.ApplicationWindow(application=app, title="Wallpapers", decorated=False)
+    Gtk4LayerShell.init_for_window(window)
+    Gtk4LayerShell.set_namespace(window, "wallpaper-carousel")
+    Gtk4LayerShell.set_layer(window, Gtk4LayerShell.Layer.OVERLAY)
+    Gtk4LayerShell.set_keyboard_mode(window, Gtk4LayerShell.KeyboardMode.EXCLUSIVE)
+    Gtk4LayerShell.set_exclusive_zone(window, -1)
+    for edge in (Gtk4LayerShell.Edge.TOP, Gtk4LayerShell.Edge.BOTTOM,
+                 Gtk4LayerShell.Edge.LEFT, Gtk4LayerShell.Edge.RIGHT):
+        Gtk4LayerShell.set_anchor(window, edge, True)
+    window.set_child(deck)
+    window.present()
+    deck.grab_focus()
 
 
 if __name__ == "__main__":
     with ThreadPoolExecutor(max_workers=2) as workers:
-        picker = Carousel(workers)
-        picker.show_all()
-        Gtk.main()
+        app = Gtk.Application()
+        app.connect("activate", open_picker, workers)
+        app.run()
         workers.shutdown(wait=False, cancel_futures=True)

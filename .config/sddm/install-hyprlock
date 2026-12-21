@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+
+source_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+theme=/usr/local/share/sddm/themes/hyprlock
+if [ "$(id -u)" -eq 0 ]; then
+    echo 'Run this as your desktop user; only system file installation needs sudo.' >&2
+    exit 1
+fi
+if [ ! -s "$HOME/.local/state/waypaper/lock.jpg" ]; then
+    echo 'Select a Waypaper wallpaper first so Hyprlock has a lock image.' >&2
+    exit 1
+fi
+
+sudo install -d -m 0755 "$theme"
+sudo install -m 0644 -t "$theme" "$source_dir/hyprlock/Main.qml" "$source_dir/hyprlock/metadata.desktop"
+sudo install -d -o "$(id -u)" -g sddm -m 2750 "$theme/appearance"
+"$source_dir/../waypaper/sync-appearance" --init
+for asset in lock.jpg palette.ini; do
+    test -s "$theme/appearance/$asset"
+    sudo -u sddm test -r "$theme/appearance/$asset"
+done
+sudo install -Dm 0644 "$source_dir/90-hyprlock.conf" /etc/sddm.conf.d/90-hyprlock.conf
+printf '%s\n' 'SDDM will use the Hyprlock theme at the next boot. The running session was not restarted.'

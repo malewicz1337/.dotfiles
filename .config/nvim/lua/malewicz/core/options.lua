@@ -1,7 +1,18 @@
 vim.g.netrw_liststyle = 3
 
 vim.diagnostic.config({
-	virtual_text = true,
+	virtual_text = {
+		spacing = 5,
+		severity = { min = vim.diagnostic.severity.WARN },
+	},
+	float = {
+		focusable = false,
+		style = "minimal",
+		border = "rounded",
+		source = "always",
+		header = "",
+		prefix = "",
+	},
 	signs = true,
 	underline = true,
 	update_in_insert = true,

@@ -1,4 +1,4 @@
-@import "wallpaper-palette/waybar.css";
+@import "glass.css";
 
 * {
     font-family: "MonaspiceNe Nerd Font Mono", monospace;
@@ -25,41 +25,28 @@ window#waybar.mode-invisible > box {
     opacity: 0;
 }
 
-.modules-left,
-.modules-center,
-.modules-right {
-    margin: 6px 8px 2px;
-    padding: 0 4px;
-    border-radius: 14px;
-}
-
-.modules-left {
-    background: alpha(@base, 0.90);
-}
-
 .modules-center {
-    background: alpha(@surface, 0.90);
-}
-
-.modules-right {
-    background: alpha(@base, 0.90);
+    margin: 6px 0 2px;
+    padding: 0 5px;
 }
 
 button {
+    margin: 2px 0;
     padding: 0 6px;
+    border-radius: 9px;
     background: transparent;
     color: @muted;
 }
 
 button:hover {
-    background: @surface;
+    background: alpha(@text, 0.10);
     color: @text;
 }
 
 #workspaces button.active {
-    background: transparent;
+    background: alpha(@accent, 0.32);
     color: @text;
-    box-shadow: inset 0 -2px @accent;
+    box-shadow: inset 0 0 0 1px alpha(@text, 0.16);
 }
 
 #workspaces button.urgent {
@@ -75,13 +62,25 @@ button:hover {
 #network,
 #bluetooth,
 #pulseaudio,
+#backlight,
 #battery,
 #tray {
     padding: 0 6px;
 }
 
+#pulseaudio,
+#backlight {
+    min-width: 88px;
+    padding: 0 3px;
+}
+
+#clock {
+    padding: 0 9px;
+}
+
 #bluetooth.connected,
 #network.wifi,
+#pulseaudio,
 #custom-media {
     color: @accent;
 }
@@ -97,6 +96,7 @@ button:hover {
     color: @muted;
 }
 
+#backlight,
 #battery.warning {
     color: @warning;
 }

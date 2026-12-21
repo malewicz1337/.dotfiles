@@ -1,0 +1,4 @@
+shader demon_slayer_infinite_castle.glsl
+image {
+  ch0 art/demon_slayer_infinite_castle.jpg
+}

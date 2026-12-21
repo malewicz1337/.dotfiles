@@ -14,7 +14,7 @@ if RUNTIME:
 RUNTIME_NAMES = {".X11-unix", ".XIM-unix", ".ICE-unix", ".font-unix", ".Test-unix",
                  "omp-remote-edit"}
 RUNTIME_PREFIXES = ("omp-python-runner-", "omp-shell-snapshots-", "org.chromium.Chromium.",
-                    "com.apple.launchd.", "systemd-private-", "ssh-", "tmux-", "gpg-", "pulse-", "runtime-")
+                    "systemd-private-", "ssh-", "tmux-", "gpg-", "pulse-", "runtime-")
 
 class Skipped(Exception):
     pass
@@ -28,8 +28,6 @@ def opened(parent, name, flags):
         os.close(fd)
 
 def mount_id(fd):
-    if sys.platform != "linux":
-        return os.fstat(fd).st_dev
     # Device numbers alone do not distinguish bind mounts.
     with open(f"/proc/self/fdinfo/{fd}", "rb") as info:
         for line in info:
@@ -38,13 +36,9 @@ def mount_id(fd):
     raise OSError("mount ID unavailable")
 
 def entry_info(parent, name, path, mount):
-    if sys.platform == "linux":
-        with opened(parent, name, os.O_PATH | os.O_NOFOLLOW) as fd:
-            info = os.fstat(fd)
-            entry_mount = mount_id(fd)
-    else:
-        info = os.stat(name, dir_fd=parent, follow_symlinks=False)
-        entry_mount = info.st_dev
+    with opened(parent, name, os.O_PATH | os.O_NOFOLLOW) as fd:
+        info = os.fstat(fd)
+        entry_mount = mount_id(fd)
     if info.st_uid != UID:
         raise Skipped(f"foreign owner at {path!a}")
     if entry_mount != mount:

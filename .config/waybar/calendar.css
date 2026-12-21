@@ -1,4 +1,4 @@
-@import "wallpaper-palette/waybar.css";
+@import "glass.css";
 
 window#calendar-overlay {
     background: transparent;
@@ -8,10 +8,6 @@ window#calendar-overlay {
 #month-view {
     min-width: 308px;
     padding: 10px 12px;
-    border: 1px solid @muted;
-    border-radius: 14px;
-    background: alpha(@base, 0.97);
-    color: @text;
     font-family: "MonaspiceNe Nerd Font Mono", monospace;
     font-size: 13px;
 }
@@ -55,7 +51,7 @@ window#calendar-overlay {
 }
 
 #month-view button:hover {
-    background: @surface;
+    background: alpha(@text, 0.10);
     color: @text;
 }
 
@@ -78,7 +74,14 @@ window#calendar-overlay {
     outline-offset: -4px;
 }
 
+#month-view button.has-events {
+    background-image: radial-gradient(circle, currentColor 1.5px, transparent 2px);
+    background-size: 4px 4px;
+    background-position: center bottom;
+    background-repeat: no-repeat;
+}
+
 #month-view .calendar-footer {
     padding-top: 6px;
-    border-top: 1px solid @muted;
+    border-top: 1px solid alpha(@muted, 0.28);
 }

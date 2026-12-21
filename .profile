@@ -3,7 +3,10 @@ case ":$PATH:" in
     *) PATH="$HOME/.local/bin:$PATH" ;;
 esac
 if [ -d "$HOME/.docker/bin" ]; then
-    PATH="$PATH:$HOME/.docker/bin"
+    case ":$PATH:" in
+        *":$HOME/.docker/bin:"*) ;;
+        *) PATH="$PATH:$HOME/.docker/bin" ;;
+    esac
 fi
 export PATH
 

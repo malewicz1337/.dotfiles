@@ -1,47 +1,135 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -B
 import fcntl
 import os
-import subprocess
+import socket
 import sys
-from pathlib import Path
+from collections import OrderedDict
 
 
 SINK = "@DEFAULT_AUDIO_SINK@"
-STEPS = {"up": "5%+", "down": "5%-"}
+BACKLIGHT = ("brightnessctl", "--class=backlight", "--machine-readable")
+STEP = {"up": 1, "down": -1, "+2": 2, "-2": -2}
 
 
-def volume(action):
-    if action == "mute":
-        subprocess.run(["wpctl", "set-mute", SINK, "toggle"], check=True)
+def adjust(kind, actions):
+    import subprocess
+
+    if kind == "volume":
+        reading = subprocess.check_output(["wpctl", "get-volume", SINK], text=True).split()
+        current = round(float(reading[1]) * 100)
+        muted = "[MUTED]" in reading
     else:
-        subprocess.run(["wpctl", "set-volume", SINK, STEPS[action]], check=True)
-    reading = subprocess.check_output(["wpctl", "get-volume", SINK], text=True).split()
-    if "[MUTED]" in reading:
-        return "Volume · Muted", 0
-    percent = round(float(reading[1]) * 100)
-    return f"Volume  {percent}%", min(percent, 100)
+        # Match Waybar's preference for the screen with the largest brightness range.
+        reading = subprocess.check_output([*BACKLIGHT, "--list"], text=True)
+        devices = (line.rsplit(",", 4) for line in reading.splitlines())
+        device, _, _, percent, _ = max(devices, key=lambda entry: int(entry[-1]))
+        current = int(percent.removesuffix("%"))
+        muted = False
+
+    # Clamp each press in order: at 100%, up then down must end at 99%.
+    target = current
+    toggle = False
+    for action in actions:
+        if action == "mute":
+            toggle = not toggle
+        target = max(0, min(100, target + STEP.get(action, 0)))
+
+    if kind == "volume":
+        if target != current:
+            subprocess.run(["wpctl", "set-volume", "--limit", "1.0", SINK, f"{target}%"], check=True)
+        if toggle:
+            subprocess.run(["wpctl", "set-mute", SINK, "toggle"], check=True)
+            muted = not muted
+    elif target != current or target == 0:
+        # Absolute percentages prevent repeated rounding of a fractional hardware step.
+        reading = subprocess.check_output([*BACKLIGHT, f"--device={device}", "set", f"{target}%"], text=True)
+        target = int(reading.rsplit(",", 2)[1].removesuffix("%"))
+    return kind, target, muted, current
 
 
-def brightness(action):
-    reading = subprocess.check_output(
-        ["brightnessctl", "--class=backlight", "--machine-readable", "set", STEPS[action]], text=True
-    )
-    percent = int(reading.split(",")[3].removesuffix("%"))
-    return f"Brightness  {percent}%", percent
+def pending(events):
+    changes = OrderedDict()
+    while True:
+        try:
+            message = events.recv(32, socket.MSG_DONTWAIT)
+        except BlockingIOError:
+            return changes
+        kind, action = message.decode().split()
+        changes.setdefault(kind, []).append(action)
+        changes.move_to_end(kind)
+
+
+def show_meter(events, initial):
+    import subprocess
+    from concurrent.futures import ThreadPoolExecutor
+    sys.path.insert(0, os.path.expanduser("~/.config/waybar"))
+    from hardware_overlay import Meter
+    from gi.repository import GLib
+
+    loop = GLib.MainLoop()
+    meter = Meter()
+
+    def apply_changes(changes):
+        for kind, actions in changes.items():
+            try:
+                GLib.idle_add(meter.update_level, *adjust(kind, actions))
+            except subprocess.CalledProcessError as error:
+                print(f"hardware-meter: {error}", file=sys.stderr)
+
+    def refresh(*_):
+        # Let repeats batch in the socket while the hardware commands run.
+        job = worker.submit(apply_changes, pending(events))
+        job.add_done_callback(lambda done: GLib.idle_add(watch, done))
+        return GLib.SOURCE_REMOVE
+
+    def watch(done=None):
+        GLib.io_add_watch(events.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN, refresh)
+        if done is not None:
+            done.result()
+
+    meter.connect("destroy", lambda _: loop.quit())
+    meter.update_level(*initial)
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        watch()
+        loop.run()
+
+
+def main():
+    match sys.argv[1:]:
+        case ["volume" | "brightness", action] if action in STEP:
+            kind = sys.argv[1]
+        case ["volume", "mute"]:
+            kind, action = sys.argv[1:]
+        case _:
+            sys.exit("usage: hardware-meter volume|brightness up|down|+2|-2 | volume mute")
+
+    if kind == "brightness":
+        from glob import glob
+        if not glob("/sys/class/backlight/*"):
+            return
+
+    base = os.path.join(os.environ["XDG_RUNTIME_DIR"], "hardware-meter")
+    address = base + ".sock"
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as events, open(base + ".lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            events.sendto(f"{kind} {action}".encode(), address)
+            return
+        except ConnectionRefusedError:
+            os.unlink(address)
+        except FileNotFoundError:
+            pass
+        events.bind(address)
+        fcntl.flock(lock, fcntl.LOCK_UN)
+        try:
+            show_meter(events, adjust(kind, [action]))
+        finally:
+            # Finish queued inputs before another invocation takes ownership.
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            os.unlink(address)
+            for kind, actions in pending(events).items():
+                adjust(kind, actions)
 
 
 if __name__ == "__main__":
-    match sys.argv[1:]:
-        case ["volume", ("up" | "down" | "mute") as action]:
-            adjust = volume
-        case ["brightness", ("up" | "down") as action]:
-            adjust = brightness
-        case _:
-            sys.exit("usage: hardware-meter volume up|down|mute | brightness up|down")
-    # Key repeats can overlap. Publish each readback before the next key changes the device.
-    with (Path(os.environ["XDG_RUNTIME_DIR"]) / "hardware-meter.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        label, level = adjust(action)
-        subprocess.run(["notify-send", "--app-name=hardware-meter", "--transient",
-                        "--hint=string:x-canonical-private-synchronous:hardware-meter",
-                        f"--hint=int:value:{level}", label], check=True)
+    main()

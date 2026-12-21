@@ -1,0 +1,134 @@
+{
+    "layer": "overlay",
+    "exclusive": false,
+    "passthrough": false,
+    "reload_style_on_change": true,
+    "start_hidden": true,
+    "on-sigusr1": "show",
+    "on-sigusr2": "hide",
+    "modes": {
+        "invisible": {
+            "layer": "overlay",
+            "visible": true,
+            "passthrough": true
+        }
+    },
+    "position": "top",
+    "height": 36,
+    "width": 2,
+    "fixed-center": false,
+    "margin": 0,
+    "spacing": 0,
+    "hyprland/workspaces": {
+        "format": "{name}",
+        "on-click": "activate",
+        "ignore-workspaces": ["^H$"],
+        "sort-by-number": true
+    },
+    "cpu": {
+        "format": "<span size='85%' alpha='80%'>CPU</span> {usage}%",
+        "interval": 5
+    },
+    "memory": {
+        "format": "<span size='85%' alpha='80%'>RAM</span> {percentage}%",
+        "interval": 5
+    },
+    "custom/media": {
+        "exec": "~/.config/waybar/media-status",
+        "return-type": "json",
+        "hide-empty-text": true,
+        "escape": true,
+        "max-length": 20,
+        "exec-on-event": false,
+        "on-click": "playerctl -p playerctld play-pause",
+        "on-click-middle": "playerctl -p playerctld previous",
+        "on-click-right": "playerctl -p playerctld next",
+        "on-click-backward": "playerctl -p playerctld previous",
+        "on-click-forward": "playerctl -p playerctld next"
+    },
+    "clock": {
+        "format": "<span alpha='85%'>{0:%a %d %b}</span>  <b>{0:%I:%M %p}</b>",
+        "on-click": "python3 -B ~/.config/waybar/calendar-popup.py",
+        "on-click-right": "python3 -B ~/.config/waybar/status_popup.py notifications",
+        "tooltip": false
+    },
+    "network": {
+        "format-wifi": " {signalStrength}%",
+        "format-ethernet": "󰈀 {ifname}",
+        "format-linked": " …",
+        "format-disconnected": "󰖪 Offline",
+        "format-disabled": "󰖪 Off",
+        "tooltip-format-wifi": "{essid}\n{ipaddr}",
+        "tooltip-format-ethernet": "{ifname}\n{ipaddr}",
+        "tooltip-format-disconnected": "Network disconnected",
+        "tooltip-format-disabled": "Wi-Fi off",
+        "on-click": "python3 -B ~/.config/waybar/status_popup.py wifi"
+    },
+    "bluetooth": {
+        "format": "",
+        "format-connected": " {num_connections}",
+        "format-disabled": "󰂲",
+        "format-off": "󰂲",
+        "format-no-controller": "󰂲",
+        "tooltip-format": "Bluetooth: {status}",
+        "tooltip-format-connected": "Bluetooth: {num_connections} connected",
+        "on-click": "python3 -B ~/.config/waybar/status_popup.py bluetooth"
+    },
+    "pulseaudio": {
+        "format": "<span size='50%' rise='2048'> {icon} </span>{volume}%",
+        "format-muted": "󰝟<span size='50%' rise='2048' alpha='30%'> ▌▌▌▌▌▌▌▌▌▌ </span>{volume}%",
+        "align": 0.0,
+        "format-icons": [
+            { "max": 0, "icon": "<span alpha='30%'>▌▌▌▌▌▌▌▌▌▌</span>" },
+            { "max": 14, "icon": "▌<span alpha='30%'>▌▌▌▌▌▌▌▌▌</span>" },
+            { "max": 24, "icon": "▌▌<span alpha='30%'>▌▌▌▌▌▌▌▌</span>" },
+            { "max": 34, "icon": "▌▌▌<span alpha='30%'>▌▌▌▌▌▌▌</span>" },
+            { "max": 44, "icon": "▌▌▌▌<span alpha='30%'>▌▌▌▌▌▌</span>" },
+            { "max": 54, "icon": "▌▌▌▌▌<span alpha='30%'>▌▌▌▌▌</span>" },
+            { "max": 64, "icon": "▌▌▌▌▌▌<span alpha='30%'>▌▌▌▌</span>" },
+            { "max": 74, "icon": "▌▌▌▌▌▌▌<span alpha='30%'>▌▌▌</span>" },
+            { "max": 84, "icon": "▌▌▌▌▌▌▌▌<span alpha='30%'>▌▌</span>" },
+            { "max": 94, "icon": "▌▌▌▌▌▌▌▌▌<span alpha='30%'>▌</span>" },
+            { "max": 100, "icon": "▌▌▌▌▌▌▌▌▌▌" }
+        ],
+        "on-click": "~/.config/mako/hardware-meter volume mute",
+        "on-click-right": "python3 -B ~/.config/waybar/status_popup.py audio",
+        "on-scroll-up": "~/.config/mako/hardware-meter volume up",
+        "on-scroll-down": "~/.config/mako/hardware-meter volume down",
+        "tooltip": false
+    },
+    "backlight": {
+        "format": "󰖨<span size='50%' rise='2048'> {icon} </span>{percent}%",
+        "align": 0.0,
+        "format-icons": [
+            { "max": 0, "icon": "<span alpha='30%'>▌▌▌▌▌▌▌▌▌▌</span>" },
+            { "max": 14, "icon": "▌<span alpha='30%'>▌▌▌▌▌▌▌▌▌</span>" },
+            { "max": 24, "icon": "▌▌<span alpha='30%'>▌▌▌▌▌▌▌▌</span>" },
+            { "max": 34, "icon": "▌▌▌<span alpha='30%'>▌▌▌▌▌▌▌</span>" },
+            { "max": 44, "icon": "▌▌▌▌<span alpha='30%'>▌▌▌▌▌▌</span>" },
+            { "max": 54, "icon": "▌▌▌▌▌<span alpha='30%'>▌▌▌▌▌</span>" },
+            { "max": 64, "icon": "▌▌▌▌▌▌<span alpha='30%'>▌▌▌▌</span>" },
+            { "max": 74, "icon": "▌▌▌▌▌▌▌<span alpha='30%'>▌▌▌</span>" },
+            { "max": 84, "icon": "▌▌▌▌▌▌▌▌<span alpha='30%'>▌▌</span>" },
+            { "max": 94, "icon": "▌▌▌▌▌▌▌▌▌<span alpha='30%'>▌</span>" },
+            { "max": 100, "icon": "▌▌▌▌▌▌▌▌▌▌" }
+        ],
+        "on-scroll-up": "~/.config/mako/hardware-meter brightness up",
+        "on-scroll-down": "~/.config/mako/hardware-meter brightness down",
+        "tooltip": false
+    },
+    "battery": {
+        "states": { "warning": 25, "critical": 10 },
+        "format": "{icon} {capacity}%",
+        "format-icons": ["", "", "", "", ""],
+        "format-charging": "󰂄 {capacity}%",
+        "format-plugged": " {capacity}%",
+        "on-click": "python3 -B ~/.config/waybar/status_popup.py battery",
+        "tooltip-format": "{timeTo}"
+    },
+    "tray": {
+        "icon-size": 14,
+        "icons": { "blueman": false },
+        "spacing": 6
+    }
+}

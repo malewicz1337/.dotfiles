@@ -1,38 +1,28 @@
 set -gx EDITOR nvim
 set -gx TERMINAL ghostty
-set -g fish_greeting
 set -gx MANPAGER 'nvim +Man!'
 set -gx STARSHIP_CONFIG "$HOME/.config/starship/starship.toml"
-if test (uname) = Darwin
-    set -gx PNPM_HOME "$HOME/Library/pnpm"
-else
-    set -gx PNPM_HOME "$HOME/.local/share/pnpm"
-end
-set -gx EZA_IGNORE 'node_modules|.git|.venv|__pycache__|.DS_Store|target|build|dist|bin|obj|.idea|.vscode|*.dll|*.exe|*.pdb|*.so|*.o|*.class|*.jar'
-
-set -g fish_cursor_default block
-set -g fish_cursor_insert block
-set -g fish_cursor_replace_one block
-set -g fish_cursor_replace block
-set -g fish_cursor_visual block
-set -g fish_cursor_external block
+set -gx PNPM_HOME "$HOME/.local/share/pnpm"
+set -gx EZA_IGNORE 'node_modules|.git|.venv|__pycache__|target|build|dist|bin|obj|.idea|.vscode|*.dll|*.exe|*.pdb|*.so|*.o|*.class|*.jar'
 
 fish_add_path --move --path \
+    "$HOME/.stripe/bin" \
     "$HOME/.asdf/shims" \
     "$HOME/.bun/bin" \
     "$PNPM_HOME" \
     "$HOME/.local/bin" \
     "$HOME/.cargo/bin" \
     "$HOME/.dotnet/tools" \
-    "$HOME/.docker/bin"
+    "$HOME/.docker/bin" \
+    "$HOME/go/bin"
 
-if test (uname) = Darwin
-    fish_add_path --path /opt/homebrew/bin /opt/homebrew/sbin
-end
+status is-interactive; or return 0
 
-if not status is-interactive
-    return
-end
+set -g fish_greeting
+set -g fish_cursor_default block
+set -g fish_cursor_insert block
+set -g fish_cursor_replace_one block
+set -g fish_cursor_replace block
 
 set -g fish_color_normal d8dee9
 set -g fish_color_command a3be8c
@@ -98,7 +88,7 @@ if command -q fzf
 end
 
 if command -q atuin
-    atuin init fish --disable-up-arrow --disable-ai | source
+    atuin init fish --disable-up-arrow | source
 end
 
 bind \cx\ce edit_command_buffer

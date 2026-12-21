@@ -4,9 +4,9 @@ layer=overlay
 width=320
 height=180
 margin=8
-padding=12,16
-border-size=0
-border-radius=14
+padding=10,12
+border-size=1
+border-radius=13
 max-visible=3
 max-history=25
 default-timeout=5000
@@ -16,23 +16,8 @@ include=~/.local/state/waypaper/appearance/mako.conf
 border-size=2
 default-timeout=0
 
-[app-name=hardware-meter]
-anchor=top-center
-width=210
-margin=40,0,0
-padding=3,14
-border-radius=11
-icons=0
-format=%s
-text-alignment=center
-default-timeout=1200
-history=0
-
 [mode=do-not-disturb]
 invisible=1
 
 [mode=do-not-disturb urgency=critical]
-invisible=0
-
-[mode=do-not-disturb app-name=hardware-meter]
 invisible=0

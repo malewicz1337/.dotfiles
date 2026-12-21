@@ -1,0 +1,4 @@
+shader edgerunners_rooftop.glsl
+image {
+  ch0 art/edgerunners_rooftop.jpg
+}

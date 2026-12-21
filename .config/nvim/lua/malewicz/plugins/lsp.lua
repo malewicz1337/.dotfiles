@@ -5,18 +5,10 @@ return {
 			{
 				"folke/lazydev.nvim",
 				ft = "lua",
-				dependencies = {
-					{
-						"DrKJeff16/wezterm-types",
-						lazy = true,
-						version = false,
-					},
-				},
 				opts = {
 					library = {
 						{ path = "${3rd}/luv/library", words = { "vim%.uv" } },
 						{ path = "plenary.nvim", words = { "describe", "it", "assert" } },
-						{ path = "wezterm-types", mods = { "wezterm" } },
 					},
 				},
 			},
@@ -159,18 +151,6 @@ return {
 						maxwidth = 50,
 						ellipsis_char = "...",
 					}),
-				},
-			})
-
-			vim.diagnostic.config({
-				-- update_in_insert = true,
-				float = {
-					focusable = false,
-					style = "minimal",
-					border = "rounded",
-					source = "always",
-					header = "",
-					prefix = "",
 				},
 			})
 		end,

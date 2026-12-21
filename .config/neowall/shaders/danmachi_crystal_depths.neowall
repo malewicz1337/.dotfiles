@@ -1,0 +1,4 @@
+shader danmachi_crystal_depths.glsl
+image {
+  ch0 art/danmachi_crystal_depths.jpg
+}

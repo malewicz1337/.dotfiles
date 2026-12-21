@@ -18,7 +18,6 @@ return {
 						"node_modules",
 						"%.git/",
 						"%.cache",
-						"%.DS_Store",
 						"%.obsidian",
 						"%.Trash",
 						"%.sum",

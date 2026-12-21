@@ -139,8 +139,7 @@ class NotificationDrawer(Gtk.Box):
             for number in sorted(records, reverse=True):
                 item = records[number]
                 app = item["app-name"] or item.get("desktop-entry") or "Other notifications"
-                if app != "hardware-meter":
-                    groups.setdefault(app, []).append((item["summary"], item["body"]))
+                groups.setdefault(app, []).append((item["summary"], item["body"]))
         self._render(groups)
         self.reading = False
         if self.dirty:

@@ -1,0 +1,4 @@
+shader frieren_thousand_years.glsl
+image {
+  ch0 art/frieren_thousand_years.jpg
+}

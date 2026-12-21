@@ -1,0 +1,4 @@
+shader crimson_gale.glsl
+image {
+  ch0 ~/Pictures/Wallpapers/ghostly-gate.jpg
+}
